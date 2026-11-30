@@ -34,13 +34,44 @@ function needsRecall(d) {
   const sc = scopeOf(d);
   return !recallDoneToday(sc) && recallPool(sc).length > 0;
 }
+const RECALL_N = 10, SEEN_DAYS = 3;
 function buildRecall(scope) {
   const pool = recallPool(scope);
   if (!pool.length) return false;
-  for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
-  recallSet = { id: Date.now(), scope, q: { passScore: 70, questions: pool.slice(0, 10) } };
+  const P = state.progress, miss = P.recallMiss || {}, seen = P.recallSeen || {};
+  const now = Date.now(), fresh = (x) => !seen[x.qid] || now - seen[x.qid] > SEEN_DAYS * 864e5;
+  const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const picked = [], used = new Set();
+  const take = (x) => { if (x && !used.has(x.qid)) { used.add(x.qid); picked.push(x); } };
+  shuffle(pool.filter((x) => miss[x.qid])).sort((a, b) => miss[b.qid] - miss[a.qid]).slice(0, 3).forEach(take);
+  const srcs = new Map();
+  pool.forEach((x) => { if (!srcs.has(x.skey)) srcs.set(x.skey, { t: x.t, items: [] }); srcs.get(x.skey).items.push(x); });
+  const list = [...srcs.values()].sort((a, b) => b.t - a.t);
+  list.forEach((s, i) => { s.w = 1 + 3 * (1 - i / Math.max(1, list.length - 1)); s.items = shuffle(s.items).sort((a, b) => fresh(b) - fresh(a)); s.n = 0; });
+  for (let guard = 0; picked.length < RECALL_N && guard < 500; guard++) {
+    const open = list.filter((s) => s.items.some((x) => !used.has(x.qid)));
+    if (!open.length) break;
+    const cap = guard < 200 ? 2 : Infinity;
+    const cand = open.filter((s) => s.n < cap);
+    const pool2 = cand.length ? cand : open;
+    let r = Math.random() * pool2.reduce((t, s) => t + s.w, 0);
+    const s = pool2.find((x) => (r -= x.w) <= 0) || pool2[0];
+    take(s.items.find((x) => !used.has(x.qid)));
+    s.n++;
+  }
+  recallSet = { id: Date.now(), scope, q: { passScore: 70, questions: shuffle(picked) } };
   quizSession = null;
   return true;
+}
+function trackRecall(q, answers) {
+  const P = state.progress, miss = (P.recallMiss ||= {}), seen = (P.recallSeen ||= {}), now = Date.now();
+  q.questions.forEach((x, i) => {
+    if (!x.qid || x.qid.startsWith('gen:')) return;
+    seen[x.qid] = now;
+    if (answerOk(x, answers[i])) { if (miss[x.qid] && --miss[x.qid] <= 0) delete miss[x.qid]; }
+    else miss[x.qid] = (miss[x.qid] || 0) + 2;
+  });
+  for (const k in seen) if (now - seen[k] > 30 * 864e5) delete seen[k];
 }
 
 /* ---------------- Navigation ---------------- */
@@ -714,17 +745,19 @@ function recallPool(scope) {
     if (scope !== 'all' && (d.group || d.id) !== scope) return;
     d.modules.forEach((m, mi) => {
       m.lessons.forEach((l, li) => {
-        if (!S.isLessonDone(d, l) || !l.exercise) return;
-        l.exercise.questions.forEach((x) => {
-          const rest = { ...x };
-          out.push({ ...rest, src: { domain: domainLabel(d), title: l.title, go: { name: 'lesson', id: d.id, mi, li } } });
-        });
+        if (!S.isLessonDone(d, l)) return;
+        const t = +state.progress.lessons[S.lessonKey(d, l)] || 0, skey = `${d.id}/${l.id}`;
+        const src = { domain: domainLabel(d), title: l.title, go: { name: 'lesson', id: d.id, mi, li } };
+        l.exercise?.questions.forEach((x, i) => out.push({ ...x, qid: `${skey}#${i}`, skey, t, src }));
+        const g = G.generatorFor(d, l);
+        if (g) G.generate(g, 3).forEach((x, i) => out.push({ ...x, qid: `gen:${skey}#${i}`, skey, t, src }));
       });
       if (m.quiz && S.isPassed(S.quizKey(d, m), m.quiz)) {
         let sec;
-        m.quiz.questions.forEach((x) => {
+        const qk = S.quizKey(d, m), t = Math.max(...(state.progress.attempts[qk] || []).map((a) => a.date || 0), 0);
+        m.quiz.questions.forEach((x, i) => {
           if (x.section) sec = x.section;
-          out.push({ ...x, section: x.section || sec, src: { domain: domainLabel(d), title: m.quiz.title || m.title, go: { name: 'domain', id: d.id } } });
+          out.push({ ...x, section: x.section || sec, qid: `${qk}#${i}`, skey: qk, t, src: { domain: domainLabel(d), title: m.quiz.title || m.title, go: { name: 'domain', id: d.id } } });
         });
       }
     });
@@ -859,7 +892,7 @@ function settings() {
         <span class="gr-main"><span class="gr-title">Tout réinitialiser</span><span class="gr-sub">Efface la progression et les domaines, puis réinstalle le cours d'anglais</span></span>
       </button>
     </div>
-    <div class="dim mono" style="font-size:11.5px;padding:16px 4px">Neurone v0.9.2</div>
+    <div class="dim mono" style="font-size:11.5px;padding:16px 4px">Neurone v0.10.0</div>
   </div>`;
 }
 
@@ -1155,6 +1188,7 @@ const actions = {
     } else if (c.kind === 'recall') {
       qs.pct = Math.round((qs.correct / c.q.questions.length) * 100);
       (state.progress.recalls ||= []).push({ date: Date.now(), pct: qs.pct, n: c.q.questions.length, scope: recallSet?.scope || 'all' });
+      trackRecall(c.q, qs.answers);
       S.save();
     } else {
       qs.pct = S.recordAttempt(qs.key, c.d.id, qs.correct, c.q.questions.length);

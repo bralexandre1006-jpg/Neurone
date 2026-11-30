@@ -49,6 +49,8 @@ def ser(n, audio_map):
             elif colored: out.append(f'<strong>{body}</strong>')
             else: out.append(body)
             continue
+        if t == 'a' and (k.attrs.get('href') or '').lower().endswith('.mp3'):
+            out.append(audio_map(k.attrs['href'])); continue
         if t in ('b', 'span', 'div', 'tbody', 'a', 'center', 'r', 'sup', 'sub'):
             out.append(inner()); continue
         if t == 'hr': out.append('<hr>'); continue

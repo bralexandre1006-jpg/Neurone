@@ -1,0 +1,26 @@
+{
+ "l87": {"title": "Exercice", "intro": "", "passScore": 70, "questions": [
+  {"section": "Écris le nombre en toutes lettres.", "q": "7 ____", "type": "text", "accept": ["seven"]},
+  {"section": "Écris le nombre en toutes lettres.", "q": "12 ____", "type": "text", "accept": ["twelve"]},
+  {"section": "Écris le nombre en toutes lettres.", "q": "15 ____", "type": "text", "accept": ["fifteen"]},
+  {"section": "Écris le nombre en toutes lettres.", "q": "18 ____", "type": "text", "accept": ["eighteen"]},
+  {"section": "Écris le nombre en toutes lettres.", "q": "40 ____", "type": "text", "accept": ["forty"]},
+  {"section": "Écris le nombre en toutes lettres.", "q": "53 ____", "type": "text", "accept": ["fifty-three", "fifty three"]},
+  {"section": "Écris le nombre en toutes lettres.", "q": "80 ____", "type": "text", "accept": ["eighty"]},
+  {"section": "Écris le nombre en toutes lettres.", "q": "99 ____", "type": "text", "accept": ["ninety-nine", "ninety nine"]},
+  {"section": "Choisis la bonne orthographe.", "q": "44", "choices": ["forty-four", "fourty-four", "fourty-for", "forty-for"], "answer": 0},
+  {"section": "Choisis la bonne orthographe.", "q": "13", "choices": ["thirteen", "threeteen", "thirty", "therteen"], "answer": 0}
+ ]},
+ "l89": {"title": "Exercice", "intro": "", "passScore": 70, "questions": [
+  {"section": "Choisis la bonne réponse.", "q": "Comment dit-on « 1 pied » en anglais ?", "choices": ["one foot", "one feet", "one foots", "one feets"], "answer": 0},
+  {"section": "Choisis la bonne réponse.", "q": "Comment dit-on « 6 pieds » en anglais ?", "choices": ["6 feet", "6 foots", "6 foot", "6 feets"], "answer": 0},
+  {"section": "Choisis la bonne réponse.", "q": "Comment dit-on « 3 pouces » en anglais ?", "choices": ["3 inches", "3 inch", "3 inchs", "3 inchies"], "answer": 0},
+  {"section": "Choisis la bonne réponse.", "q": "Combien de pouces y a-t-il dans un pied ?", "choices": ["12", "10", "8", "16"], "answer": 0},
+  {"section": "Choisis la bonne réponse.", "q": "Combien mesure environ 1 pied ?", "choices": ["30 cm", "2,5 cm", "50 cm", "1 m"], "answer": 0},
+  {"section": "Choisis la bonne réponse.", "q": "Combien mesure environ 1 pouce (1 inch) ?", "choices": ["2,5 cm", "30 cm", "10 cm", "1 cm"], "answer": 0},
+  {"section": "Choisis la bonne réponse.", "q": "Que signifie 5' 10'' ?", "choices": ["5 feet 10 inches", "5 inches 10 feet", "5,10 mètres", "510 centimètres"], "answer": 0},
+  {"section": "Choisis la bonne réponse.", "q": "Quelle taille correspond environ à 6 feet ?", "choices": ["1,83 m", "1,60 m", "2 m", "1,50 m"], "answer": 0},
+  {"section": "Complète la question.", "q": "How ____ are you? (Combien mesures-tu ?)", "type": "text", "accept": ["tall"]},
+  {"section": "Complète la question.", "q": "What is your ____? (Quelle taille fais-tu ?)", "type": "text", "accept": ["height"]}
+ ]}
+}

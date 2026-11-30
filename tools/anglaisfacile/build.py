@@ -8,6 +8,7 @@ AUDIO_DIR = os.path.join(OUT, 'audio', 'anglais')
 os.makedirs(AUDIO_DIR, exist_ok=True)
 os.makedirs(os.path.join(OUT, 'courses'), exist_ok=True)
 audio_files = set()
+EXTRA = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'extra_exercises.json'), encoding='utf-8'))
 
 def amap_factory():
     def amap(src):
@@ -111,6 +112,8 @@ for o in raw:
               'content': (f'<p class="lead">{html.escape(cap(objective))}.</p>' if objective and point else '') + body}
     if o['questions']:
         lesson['exercise'] = {'title': 'Exercice', 'intro': intro, 'passScore': 70, 'questions': conv_questions(o['questions'])}
+    elif lesson['id'] in EXTRA:
+        lesson['exercise'] = EXTRA[lesson['id']]
     cur.append(lesson)
 
 exam = []
