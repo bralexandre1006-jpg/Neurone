@@ -6,11 +6,12 @@ Pour chaque demande : analyser, puis recommander un modèle avant de toucher à 
 - **Opus** : architecture, choix de stack, bugs complexes, migration de données, gros refactor.
 
 ## Fiche projet
-- Nom : Neurone — app PC (Windows) d'apprentissage par domaines (modules, leçons, tests, examen final)
+- Nom : Neurone — app PC (Windows + macOS) d'apprentissage par domaines (modules, leçons, tests, examen final)
 - Stack : Tauri 2 + HTML/CSS/JS vanilla (frontend dans `src/`, shell dans `src-tauri/`)
 - Identifiant : `com.neurone.app` (ne pas changer : lié au stockage localStorage de WebView2)
 - Workflow GitHub Actions : `.github/workflows/build-windows.yml` (build à chaque push ; crée une Release `vX.Y.Z` avec `Neurone-Setup.exe` quand la version change ; lien stable : releases/latest/download/Neurone-Setup.exe)
 - Signature : aucune pour l'instant (installeur non signé → avertissement SmartScreen)
+- macOS (v0.11.0) : `src-tauri/tauri.macos.conf.json` (fenêtre native, boutons à gauche, `titleBarStyle: Overlay`, effet `sidebar`, dmg universel, signature ad-hoc `-`) ; `macOSPrivateApi` + feature Cargo `macos-private-api` ; classe `html.mac` (window.js) masque les pastilles maison ; workflow : jobs `windows` + `macos` + `release` (Release avec `Neurone-Setup.exe` et `Neurone-macOS.dmg`) ; sans compte Apple : « Ouvrir quand même » dans Réglages > Confidentialité au 1er lancement
 - Convention de version : semver, synchronisée dans `package.json`, `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json`
 - Données : localStorage clé `neurone.v1` (domaines + progression) ; export/import JSON dans Paramètres
 - Cursus : générés par Claude en session (option A) au format JSON, importés par domaine (format décrit dans Paramètres)

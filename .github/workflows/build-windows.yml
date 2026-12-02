@@ -1,4 +1,4 @@
-name: Build Windows
+name: Build
 
 on:
   push:
@@ -10,7 +10,7 @@ permissions:
   contents: write
 
 jobs:
-  build:
+  windows:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -31,18 +31,10 @@ jobs:
       - run: npx tauri build
 
       - name: Préparer l'installeur
-        id: prep
         shell: bash
         run: |
-          VERSION=$(node -p "require('./src-tauri/tauri.conf.json').version")
           mkdir -p dist
           cp src-tauri/target/release/bundle/nsis/*-setup.exe dist/Neurone-Setup.exe
-          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-          if git ls-remote --exit-code --tags origin "refs/tags/v$VERSION" >/dev/null; then
-            echo "release=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "release=true" >> "$GITHUB_OUTPUT"
-          fi
 
       - uses: actions/upload-artifact@v4
         with:
@@ -50,6 +42,64 @@ jobs:
           path: dist/Neurone-Setup.exe
           if-no-files-found: error
           retention-days: 30
+
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+
+      - run: npm ci
+
+      - run: npx tauri build --target universal-apple-darwin
+
+      - name: Préparer le dmg
+        run: |
+          mkdir -p dist
+          cp src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg dist/Neurone-macOS.dmg
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Neurone-macOS
+          path: dist/Neurone-macOS.dmg
+          if-no-files-found: error
+          retention-days: 30
+
+  release:
+    needs: [windows, macos]
+    if: always() && needs.windows.result == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Vérifier la version
+        id: prep
+        run: |
+          VERSION=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          if git ls-remote --exit-code --tags origin "refs/tags/v$VERSION" >/dev/null; then
+            echo "release=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "release=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/download-artifact@v4
+        if: steps.prep.outputs.release == 'true'
+        with:
+          path: dist
+          merge-multiple: true
 
       - name: Publier la Release (nouvelle version uniquement)
         if: steps.prep.outputs.release == 'true'
@@ -59,7 +109,12 @@ jobs:
           target_commitish: ${{ github.sha }}
           name: Neurone v${{ steps.prep.outputs.version }}
           body: |
-            Installeur Windows de Neurone v${{ steps.prep.outputs.version }}.
-            Télécharge Neurone-Setup.exe, double-clique : c'est installé, avec une icône sur le bureau.
-          files: dist/Neurone-Setup.exe
+            Neurone v${{ steps.prep.outputs.version }}.
+
+            Windows : télécharge Neurone-Setup.exe, double-clique, c'est installé avec une icône sur le bureau.
+
+            macOS : télécharge Neurone-macOS.dmg, ouvre-le et glisse Neurone dans Applications. Au premier lancement, va dans Réglages système > Confidentialité et sécurité > « Ouvrir quand même » (une seule fois).
+          files: |
+            dist/Neurone-Setup.exe
+            dist/Neurone-macOS.dmg
           make_latest: true

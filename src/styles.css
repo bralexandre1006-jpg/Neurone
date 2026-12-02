@@ -1124,3 +1124,9 @@ html[data-primary="blue"] .btn-primary:hover { background: #2f95ff; border-color
 
 /* v0.9 : consigne dans le rappel */
 .q-hint { font-size: 13px; color: var(--muted, #9a9a9f); line-height: 1.5; margin: -2px 0 10px; }
+
+/* macOS : boutons natifs à gauche, barre de titre en surimpression */
+html.mac.tauri .win-controls { display: none; }
+html.mac.tauri .side-head { height: 78px; align-items: flex-end; padding-bottom: 12px; }
+html.mac.tauri .sidebar { background: rgba(14, 14, 16, .55); }
+html.mac.tauri .app.collapsed { grid-template-columns: 80px 1fr; }
