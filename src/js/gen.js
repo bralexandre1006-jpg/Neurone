@@ -160,7 +160,7 @@ export function generate(type, n = 10) {
     const x = MAKERS[type]();
     if (seen.has(x.q)) continue;
     seen.add(x.q);
-    out.push({ ...x, section: SECTION[type] });
+    out.push({ ...x, strict: true, section: SECTION[type] });
   }
   return out;
 }

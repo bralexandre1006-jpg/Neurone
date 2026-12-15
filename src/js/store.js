@@ -72,7 +72,34 @@ const norm = (t) => String(t ?? '')
   .replace(/\s+([.,!?;:])/g, '$1')
   .replace(/[.!?;,]+$/g, '')
   .trim();
-export const matchText = (answer, accept) => accept.some((a) => norm(a) === norm(answer));
+const loose = (t) => norm(t)
+  .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+  .replace(/[«»"()\-–—.,;:!?]/g, ' ')
+  .replace(/^(l'|d'|(le|la|les|un|une|des|du|de la|de|the|a|an) )/, '')
+  .replace(/\s+/g, ' ').trim();
+function lev(a, b) {
+  if (Math.abs(a.length - b.length) > 2) return 3;
+  let p = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const c = [i];
+    for (let j = 1; j <= b.length; j++) c[j] = Math.min(p[j] + 1, c[j - 1] + 1, p[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    p = c;
+  }
+  return p[b.length];
+}
+export function matchText(answer, accept, strict = false) {
+  if (accept.some((a) => norm(a) === norm(answer))) return true;
+  if (strict) return false;
+  const x = loose(answer);
+  if (!x) return false;
+  return accept.some((a) => {
+    const y = loose(a);
+    if (x === y) return true;
+    if (/\d/.test(y)) return false;
+    const tol = y.length >= 12 ? 2 : y.length >= 5 ? 1 : 0;
+    return tol > 0 && lev(x, y) <= tol;
+  });
+}
 
 export const getDomain = (id) => state.domains.find((d) => d.id === id);
 

@@ -23,6 +23,8 @@ Pour chaque demande : analyser, puis recommander un modèle avant de toucher à 
 - Rythme : `domain.schedule = {minutes, days[0-6], target}` ; planning calculé dans `src/js/plan.js` (leçons + bilans + examen répartis par jour, recalage auto)
 - Génération d'un cursus par Claude : dimensionner selon le budget = minutes/jour × jours/semaine × semaines (affiché dans l'état vide du domaine)
 - Questions : QCM (`choices`/`answer`) ou réponse écrite (`type: "text"`, `accept: [...]`), exercice optionnel par leçon (`exercise`)
+- Règle pour TOUS les cours générés (v0.12.0) : ~50 % de réponses écrites (réponses courtes : nom, date, lieu, notion), QCM avec mauvaises réponses de même longueur et aussi détaillées que la bonne ; correction souple des réponses écrites (accents, majuscules, articles, 1-2 fautes de frappe, sauf chiffres) via `matchText`, stricte pour l'anglais (`strict`, groupe `anglais` ou `strictText`) ; ordre des questions mélangé à chaque tentative (sauf quiz à `section`)
+- UI v0.12.0 : accueil avec héros « Continuer » + grille de domaines ; domaine en 2 onglets (Parcours, Suivi = planning + progression) + Œuvres ; plus de sous-menu dans la barre latérale
 - Audio des leçons : champ `audio: [{title, src}]` par leçon ou `<div class="audio" data-src data-title>` dans le contenu ; fichiers dans `src/audio/<domaine>/`
 - Police : Inter variable embarquée (`src/fonts/`), titres en gras (700), aucun effet néon/halo
 - Minuteur : supprimé (v0.7.0) ; temps d'étude estimé (durée des leçons + tests) dans `progress.log`

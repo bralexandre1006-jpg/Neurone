@@ -1,30 +1,27 @@
 ? Quelle est la première phrase célèbre du Manifeste du Parti communiste ?
 + L'histoire de toute société jusqu'à nos jours est l'histoire de luttes de classes
-- Un spectre hante le monde
-- Tout le pouvoir aux soviets
-- Commander en obéissant
-? Selon Marx, d'où vient la plus-value ?
+- Tout le pouvoir aux soviets, la terre aux paysans, la paix aux peuples et le pain aux affamés
+- Les philosophes n'ont fait qu'interpréter le monde, ce qui importe c'est de le transformer
+- Prolétaires de tous les pays, unissez-vous, vous n'avez rien à perdre que vos chaînes
+?t Selon Marx, d'où vient la plus-value ?
 + Du surtravail non payé
-- Des impôts
-- De la monnaie
-- Du commerce extérieur
 ?t Complète : « De chacun selon ses capacités, à chacun selon ses ____ »
 + besoins
 ? Quel est le sens d'« État qui dépérit » chez Engels ?
 + L'État disparaît progressivement une fois les classes abolies
-- L'État est renversé par une armée étrangère
-- L'État devient éternel
-- L'État est vendu
+- L'État est aboli d'un coup, le lendemain de la révolution
+- L'État s'affaiblit à mesure que le marché le remplace
+- L'État devient plus fort pour défendre les travailleurs
 ? Quel événement déclenche la Commune de Paris ?
-+ La tentative de Thiers de reprendre les canons de la Garde nationale le 18 mars 1871
-- La mort de Napoléon III
-- La révolution russe
-- L'élection de Louise Michel
++ La tentative de Thiers de reprendre les canons de la Garde nationale
+- La capitulation de Napoléon III et de son armée à Sedan
+- L'entrée des troupes prussiennes dans Paris et leur défilé
+- L'élection d'une Assemblée royaliste réunie à Bordeaux
 ? Quels garde-fous du pouvoir la Commune met-elle en place ?
 + Révocabilité, mandat impératif et salaire d'ouvrier
-- Mandats à vie et salaires élevés
-- Parti unique et police politique
-- Monarchie constitutionnelle
+- Élection directe, mandat de cinq ans et indemnité fixe
+- Tirage au sort, mandat d'un an et salaire de fonctionnaire
+- Rotation annuelle, mandat libre et salaire de magistrat
 ?t Quel mur du Père-Lachaise symbolise la fin de la Commune ?
 + mur des Fédérés
 + le mur des Fédérés
@@ -36,106 +33,103 @@
 - Tout le pouvoir à l'armée
 ? Quel est le diagnostic commun de Trotski, Djilas et Voslensky ?
 + Une bureaucratie privilégiée a confisqué le pouvoir des travailleurs
-- Le communisme est impossible
-- L'URSS était trop démocratique
-- La propriété collective était la cause de tous les problèmes
+- La propriété collective a rendu l'économie soviétique inefficace
+- L'encerclement capitaliste a empêché toute démocratie interne
+- Le parti a été trop démocratique et n'a pas su trancher à temps
 ? Qu'est-ce que la nomenklatura ?
-+ La liste des postes clés et des personnes autorisées à les occuper, et par extension la couche dirigeante
-- Un plan quinquennal
-- Un syndicat
-- Une armée
-? Quelle grande réalisation soviétique marque 1957 ?
++ La liste des postes clés et des personnes autorisées à les occuper
+- La liste des membres du Parti classés selon leur ancienneté
+- Le registre des produits attribués à chaque région par le plan
+- Le classement des usines selon leurs résultats au plan quinquennal
+?t Quelle grande réalisation soviétique marque 1957 ?
 + Le lancement de Spoutnik
-- La chute du mur de Berlin
-- La révolution d'Octobre
-- La création du Gosplan
 ? Quelle leçon ton modèle tire-t-il du Grand Bond en avant ?
-+ Il faut une contre-expertise et des informations sincères remontées de la base
-- Il faut tout planifier depuis le centre
-- Il faut ignorer les techniciens
-- Il faut supprimer l'agriculture
++ Il faut une contre-expertise et des informations sincères venues de la base
+- Il faut confier l'agriculture à des experts nommés par le centre du Parti
+- Il faut abandonner toute planification et laisser faire les paysans seuls
+- Il faut accélérer l'industrie lourde avant de penser à l'agriculture
 ? Quelle expérience yougoslave rejoint l'idée de décision à la base ?
 + L'autogestion par des conseils ouvriers
-- Le Gosplan
-- La Révolution culturelle
-- La nomenklatura
+- Le plan quinquennal par des ministères
+- La collectivisation par des fermes d'État
+- La direction par des comités du Parti
 ? Comment est organisé le Territoire libre de Makhno ?
 + Des soviets libres et des congrès régionaux sans parti dirigeant
-- Une monarchie paysanne
-- Une dictature militaire
-- Une république bourgeoise
+- Des soviets locaux dirigés par un parti anarchiste unique
+- Un conseil militaire élu par les seuls soldats de l'armée
+- Des communes paysannes sous l'autorité d'un ataman élu
 ? Qu'est-ce qu'une collectivité d'Aragon en 1936 ?
-+ Un village où la terre est gérée en commun et les décisions prises en assemblée générale
-- Une caserne franquiste
-- Une banque coopérative suisse
-- Une commune athénienne
++ Un village où la terre est gérée en commun et décidée en assemblée
+- Un village où la terre est donnée à l'État qui la confie au syndicat
+- Un village où chaque paysan garde sa terre mais vend en coopérative
+- Un village où la terre est gérée par un comité du parti communiste
 ?t Quel écrivain anglais raconte la Barcelone révolutionnaire dans Hommage à la Catalogne ?
 + George Orwell
 + Orwell
 ? Comment sont désignés la plupart des magistrats athéniens ?
 + Par tirage au sort, pour un an
-- Par héritage
-- Par élection à vie
-- Par le roi
+- Par élection, pour deux ans
+- Par l'Aréopage, pour un an
+- Par tirage au sort, à vie
 ? Selon Aristote, qu'est-ce que la liberté démocratique ?
 + Être tour à tour gouverné et gouvernant
-- Voter une fois tous les cinq ans
-- Ne jamais obéir
-- Être gouverné par les meilleurs
+- Être gouverné par les meilleurs citoyens
+- Choisir ses gouvernants une fois l'an
+- Pouvoir refuser d'obéir aux magistrats
 ? Pourquoi le Sénat romain est-il un contre-exemple pour ton modèle ?
-+ Conseil consultatif de membres à vie, il est devenu le vrai centre du pouvoir
-- Il était tiré au sort
-- Il changeait chaque jour
-- Il n'existait pas
++ Ses membres siègent à vie : consultatif, il devient le vrai centre du pouvoir
+- Ses membres sont tirés au sort, ce qui l'empêche de mener une politique suivie
+- Ses membres changent chaque année, ce qui l'empêche d'acquérir de l'expérience
+- Ses membres sont élus par la plèbe, ce qui le rend dépendant des démagogues
 ? Quelle est la distinction centrale de Bookchin ?
-+ La politique décidée par les assemblées, l'administration exécutée par des conseils sans pouvoir propre
-- Les riches décident, les pauvres exécutent
-- L'État décide, les communes obéissent
-- Les experts décident de tout
++ La politique décidée par les assemblées, l'administration exécutée par des conseils
+- La politique décidée par des élus locaux, l'administration confiée à des experts
+- La politique décidée par l'État, l'administration déléguée aux communes
+- La politique décidée par les syndicats, l'administration confiée aux mairies
 ? Qu'apporte le Rojava à ton modèle ?
-+ La coprésidence femme-homme et la preuve qu'une société de communes peut se défendre
-- Le parti unique
-- Le Sénat à vie
-- La planification centrale
++ La coprésidence femme-homme et une société de communes qui se défend
+- Le tirage au sort intégral et la suppression de toute armée régulière
+- La planification centrale et une économie entièrement nationalisée
+- Le parti unique de transition et une armée de métier permanente
 ?t Comment dit-on « commander en obéissant » en espagnol ?
 + mandar obedeciendo
 ? Pourquoi les zapatistes ont-ils dissous leurs Conseils de bon gouvernement en 2023 ?
-+ Ils étaient devenus trop pyramidaux, et le pouvoir devait redescendre vers les communautés
-- Ils avaient perdu une élection
-- L'État mexicain les a interdits
-- Ils voulaient un chef unique
++ Ils étaient devenus trop pyramidaux et le pouvoir devait redescendre
+- L'État mexicain les avait interdits après un accord avec les cartels
+- Ils devaient fusionner avec les municipalités pour obtenir un budget
+- Ils étaient trop lents et laissaient place à un commandement militaire
 ? Quel résultat l'Assemblée citoyenne irlandaise a-t-elle permis ?
-+ L'abrogation du huitième amendement par référendum à 66,4 % en 2018
-- La sortie de l'Union européenne
-- L'interdiction du divorce
-- La monarchie
++ L'abrogation du huitième amendement par référendum en 2018
+- La légalisation du divorce par référendum en 1995
+- La réunification de l'île par un vote commun en 2016
+- La suppression du Sénat irlandais par référendum en 2013
 ? Quelle règle rend une contre-expertise sérieuse ?
-+ Plusieurs équipes indépendantes avec un droit de réponse et des documents accessibles
-- Un seul expert reconnu
-- Des documents secrets
-- Une décision en une heure
++ Plusieurs équipes indépendantes, un droit de réponse, des documents publics
+- Un seul expert reconnu, choisi par consensus et payé par la commune
+- Une commission d'experts nommés à vie pour garantir leur indépendance
+- Un vote des citoyens sur l'expert à suivre, après un débat télévisé
 ? Quelle est la réponse de ton modèle à l'argument de Hayek sur la connaissance dispersée ?
-+ Les besoins remontent des communes, qui détiennent la connaissance locale
-- Un bureau central sait tout
-- On supprime l'information
-- On laisse tout au marché
++ Les besoins remontent des communes, qui ont la connaissance locale
+- Un ordinateur central calcule tous les besoins à partir des données
+- Les prix du marché indiquent les besoins et le plan les corrige ensuite
+- Des experts fixent les besoins essentiels une fois pour toutes
 ? Qu'a démontré Cybersyn pendant la grève d'octobre 1972 ?
 + Un réseau d'information rapide permet de gérer une crise en temps réel
-- La planification est impossible
-- Les camionneurs avaient raison
-- Les ordinateurs sont inutiles
+- Un ordinateur central peut remplacer les décisions des travailleurs
+- Une économie planifiée ne peut pas survivre à une grève patronale
+- Une grève se brise en réquisitionnant l'armée et les camions
 ? Qu'est-ce qu'un complexe de tâches équilibré dans le Parecon ?
-+ Un poste qui mêle tâches valorisantes et pénibles pour équilibrer le pouvoir
-- Un poste réservé aux cadres
-- Une usine automatisée
-- Un tirage au sort des salaires
++ Un poste mêlant tâches valorisantes et pénibles pour équilibrer le pouvoir
+- Un poste dont le salaire est équilibré selon la pénibilité des tâches
+- Un poste tiré au sort chaque semaine parmi tous les membres du conseil
+- Un poste partagé entre deux personnes pour éviter la fatigue au travail
 ? Quelle est la formule de Michels ?
 + Qui dit organisation dit oligarchie
-- Le pouvoir aux soviets
-- Servir et non se servir
-- L'État dépérit
+- Qui dit pouvoir dit corruption
+- Qui dit élection dit aristocratie
+- Qui dit parti dit bureaucratie
 ? Quelle stratégie de transition combine construction d'alternatives et utilisation de l'État existant ?
 + L'alliance des stratégies interstitielle et symbiotique d'Erik Olin Wright
-- La rupture armée immédiate
-- L'attente passive de la crise finale
-- La stratégie du Sénat romain
+- La stratégie de la rupture révolutionnaire et de la conquête de l'État
+- La combinaison du double pouvoir et de la grève générale insurrectionnelle
+- La stratégie du programme de transition et du front unique ouvrier

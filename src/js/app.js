@@ -132,7 +132,7 @@ function renderSidebar() {
       <button class="nav-item ${inDomain && sameGroup(cur, d) ? 'active' : ''}" data-domain="${d.id}" title="${esc(d.name)}${d.group ? ' · ' + esc(d.level) : ''}">
         <span class="dom-ico" style="color:${d.color}">${icon(d.icon)}</span><span class="label">${esc(d.name)}</span>
         <span class="pct">${S.domainStats(d).pct}%</span>
-      </button>${inDomain && sameGroup(cur, d) && cur.modules.length && !subnavClosed ? `<div class="subnav">${tabsFor(cur).map((t) => `<button class="nav-item ${route.name === 'domain' && (route.tab || 'parcours') === t.id ? 'active' : ''}" data-go='${JSON.stringify({ name: 'domain', id: cur.id, tab: t.id })}'>${icon(t.ico)}<span class="label">${t.label}</span></button>`).join('')}</div>` : ''}`).join('')
+      </button>`).join('')
     : `<button class="nav-item" data-action="new-domain">${icon('plus')}<span class="label">Ajouter un domaine</span></button>`;
   $('#navBottom').innerHTML = `
     <button class="nav-item ${route.name === 'settings' ? 'active' : ''}" data-nav="settings" title="Paramètres">${icon('settings')}<span class="label">Paramètres</span></button>`;
@@ -196,26 +196,40 @@ function home() {
   const now = new Date();
   const st = S.streak();
   const week = minutesSince(7);
+  const doms = visibleDomains();
+  const first = todayRows(doms).rows.find((r) => !r.done);
+  const hd = first ? first.d : doms.find((d) => d.modules.length && !nextStep(d).done);
+  const hn = hd ? nextStep(hd) : null;
+  const hero = hd && hn && !hn.empty ? `
+  <div class="go-hero" style="--c:${hd.color}">
+    <div class="dc-icon big" style="color:${hd.color}">${icon(hd.icon)}</div>
+    <div class="go-txt">
+      <div class="eyebrow">${first ? 'Séance du jour' : 'Prochaine étape'} · ${esc(hd.name)}</div>
+      <div class="go-title">${esc(first ? first.it.title : hn.title)}</div>
+      <div class="muted">${!first || first.it.title === hn.title ? esc(hn.sub) : `${first.min} min`}</div>
+    </div>
+    <button class="btn btn-primary btn-lg" data-go='${JSON.stringify(first ? first.it.go : hn.go)}'>Continuer${icon('right')}</button>
+  </div>` : '';
   return `
   <div class="page-head">
     <div>
-      <div class="who-row">${avatarHTML(22)}<span>${esc(state.profile.name || 'Camarade')}</span></div>
-      <h1 class="h1">Aujourd'hui</h1>
-      <div class="sub">${now.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })} · ${st ? `série de ${plural(st, 'jour')}` : 'pas encore de série'} · ${fmtMin(week)} d'étude cette semaine</div>
+      <h1 class="h1">Bonjour ${esc(state.profile.name || 'Camarade')}</h1>
+      <div class="sub">${now.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}</div>
     </div>
-    <button class="btn" data-action="new-domain">${icon('plus')}Nouveau domaine</button>
+    <div class="chips"><span class="chip">${icon('trophy')}${st ? plural(st, 'jour') : '0 jour'} de série</span><span class="chip">${icon('clock')}${fmtMin(week)} cette semaine</span></div>
   </div>
+  ${hero}
   <div class="home-grid">
     <section>
       <div class="section-title">Mes domaines</div>
-      <div class="dlist">
-        ${visibleDomains().map(homeDomainCard).join('')}
-        <button class="card new-row" data-action="new-domain"><span class="plus">${icon('plus')}</span><span><b>Nouveau domaine</b><small>Depuis la bibliothèque ou à construire</small></span></button>
+      <div class="dgrid">
+        ${doms.map(homeDomainCard).join('')}
+        <button class="card new-row" data-action="new-domain"><span class="plus">${icon('plus')}</span><span><b>Nouveau domaine</b><small>Bibliothèque ou cursus à importer</small></span></button>
       </div>
     </section>
     <section>
       <div class="section-title">Séance du jour</div>
-      <div class="card today">${todayCard()}</div>
+      <div class="card today">${todayCard(doms, false, true)}</div>
     </section>
   </div>`;
 }
@@ -223,20 +237,15 @@ function home() {
 function homeDomainCard(d) {
   const s = S.domainStats(d);
   const n = nextStep(d);
-  const p = d.modules.length ? PL.plan(d) : null;
   return `
   <div class="card dcard" data-domain="${d.id}">
     <div class="dcard-top">
       <div class="dc-icon" style="color:${d.color}">${icon(d.icon)}</div>
-      <div class="dcard-name"><div class="dc-name">${esc(d.name)}</div><div class="dim" style="font-size:12px">${esc(d.level)}${p && p.end && !p.finished ? ` · fin prévue le ${fmtDate(p.end, { day: 'numeric', month: 'short' })}` : ''}</div></div>
+      <div class="dcard-name"><div class="dc-name">${esc(d.name)}</div><div class="dim" style="font-size:12px">${esc(d.level)}</div></div>
       <div class="dcard-pct mono">${s.pct}%</div>
     </div>
     ${bar(s.pct, d.color)}
-    ${n.empty
-      ? `<div class="dcard-next"><div><div class="dim" style="font-size:12px">Cursus à construire</div><div class="next-title">Importe un cursus pour commencer</div></div>
-         <button class="btn btn-sm" data-go='${JSON.stringify({ name: 'domain', id: d.id })}'>Ouvrir</button></div>`
-      : `<div class="dcard-next"><div style="min-width:0"><div class="dim" style="font-size:12px">${n.done ? 'Terminé' : 'Prochaine étape'}</div><div class="next-title">${esc(n.title)}</div><div class="dim next-sub">${esc(n.sub)}</div></div>
-         <button class="btn ${n.done ? '' : 'btn-primary'}" data-go='${JSON.stringify(n.go)}'>${n.label}${icon('right')}</button></div>`}
+    <div class="dcard-foot dim">${n.empty ? 'Cursus à importer' : n.done ? 'Terminé' : `Ensuite : ${esc(n.title)}`}</div>
   </div>`;
 }
 
@@ -255,7 +264,7 @@ function todayRows(list) {
   return { rows, plannedMin, doneMin, nextK };
 }
 
-function todayCard(list = visibleDomains(), compact = false) {
+function todayCard(list = visibleDomains(), compact = false, noBtn = false) {
   const { rows, plannedMin, doneMin, nextK } = todayRows(list);
   const head = `<div class="flex between"><div class="card-title" style="margin:0">${icon('calendar')}${compact ? "Aujourd'hui" : new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}</div>
     ${plannedMin ? `<span class="mono dim" style="font-size:12px">${doneMin} / ${plannedMin} min</span>` : ''}</div>`;
@@ -273,7 +282,7 @@ function todayCard(list = visibleDomains(), compact = false) {
         <span class="t">${esc(r.it.title)}${r.it.cont && !r.done ? ' <span class="dim">(partie)</span>' : ''}</span>
         <span class="m">${r.min} min</span>
       </button>`).join('')}</div>
-    ${first ? (compact ? '' : `<button class="btn btn-primary" style="margin-top:16px;width:100%" data-go='${JSON.stringify(first.it.go)}'>Commencer la séance${icon('right')}</button>`) : `<div class="up" style="margin-top:12px;font-size:13px">Séance du jour accomplie. Le plan avance, Camarade</div>`}`;
+    ${first ? (compact || noBtn ? '' : `<button class="btn btn-primary" style="margin-top:16px;width:100%" data-go='${JSON.stringify(first.it.go)}'>Commencer la séance${icon('right')}</button>`) : `<div class="up" style="margin-top:12px;font-size:13px">Séance du jour accomplie. Le plan avance, Camarade</div>`}`;
 }
 
 function planCard(d) {
@@ -375,9 +384,7 @@ function ring(pct, color, size = 72) {
 
 const TABS = [
   { id: 'parcours', label: 'Parcours', ico: 'book' },
-  { id: 'planning', label: 'Planning', ico: 'calendar' },
-  { id: 'progression', label: 'Progression', ico: 'chart' },
-  { id: 'examens', label: 'Examens', ico: 'exam' },
+  { id: 'suivi', label: 'Suivi', ico: 'chart' },
   { id: 'oeuvres', label: 'Œuvres', ico: 'film' }
 ];
 const tabsFor = (d) => TABS.filter((t) => t.id !== 'oeuvres' || d.works?.length);
@@ -385,7 +392,9 @@ const tabsFor = (d) => TABS.filter((t) => t.id !== 'oeuvres' || d.works?.length)
 function domain() {
   const d = S.getDomain(route.id);
   if (!d) return (go(HOME), null);
-  const tab = tabsFor(d).some((t) => t.id === route.tab) ? route.tab : 'parcours';
+  const alias = { planning: 'suivi', progression: 'suivi', examens: 'parcours' };
+  const want = alias[route.tab] || route.tab;
+  const tab = tabsFor(d).some((t) => t.id === want) ? want : 'parcours';
   crumbs([{ label: 'Accueil', go: HOME }, { label: d.name }]);
   const s = S.domainStats(d);
   const n = nextStep(d);
@@ -397,7 +406,6 @@ function domain() {
       <h1 class="h1">${esc(d.name)}</h1>
       <div class="sub">${esc(d.level)} · ${plural(s.modules, 'module')} · ${s.lessons} leçons${d.source ? ` · source ${esc(d.source.name)}` : ''}</div>
     </div>
-    ${d.modules.length ? ring(s.pct, d.color) : ''}
     <button class="icon-btn menu-btn" data-action="domain-menu" data-id="${d.id}" title="Options">${icon('more')}</button>
   </div>`;
 
@@ -427,11 +435,11 @@ function domain() {
       <div class="muted" style="font-size:13px">${esc(n.sub)}</div>
       <div style="margin-top:20px"><button class="btn btn-primary btn-lg" data-go='${JSON.stringify(n.go)}'>${n.label}${icon('right')}</button></div>
     </div>
-    <div class="card resume-today">${todayCard([d], true)}</div>
+    <div class="resume-side">${d.modules.length ? ring(s.pct, d.color, 96) : ''}<div class="dim" style="font-size:12.5px;margin-top:10px">${s.lessonsDone} / ${s.lessons} leçons</div></div>
   </div>`;
 
   const tabs = `<div class="segmented" role="tablist">${tabsFor(d).map((t) => `<button class="${t.id === tab ? 'on' : ''}" data-go='${JSON.stringify({ name: 'domain', id: d.id, tab: t.id })}'>${t.label}</button>`).join('')}</div>`;
-  const body = { parcours: domainParcours, planning: (x) => planCard(x), progression: domainProgress, examens: domainExams, oeuvres: domainWorks }[tab](d);
+  const body = { parcours: domainParcours, suivi: (x) => planCard(x) + `<div class="section-gap"></div>` + domainProgress(x), oeuvres: domainWorks }[tab](d);
   return head + switcher + resume + tabs + `<div class="tab-body">${body}</div>`;
 }
 
@@ -651,7 +659,7 @@ function quizCtx() {
 
 function answerOk(x, a) {
   if (a === null || a === undefined) return false;
-  if (x.type === 'text') return S.matchText(a, x.accept);
+  if (x.type === 'text') return S.matchText(a, x.accept, x.strict);
   return a === x.answer;
 }
 
@@ -666,7 +674,8 @@ function quiz() {
   else crumbs([{ label: 'Accueil', go: HOME }, { label: d.name, go: { name: 'domain', id: d.id } }, ...(kind === 'exercise' || kind === 'practice' ? [{ label: c.l.title, go: back }] : []), { label: kind === 'exercise' ? 'Exercice' : kind === 'practice' ? 'Entraînement' : title }]);
   if (!quizSession || quizSession.key !== key) {
     const shuffle = (n) => { const a = [...Array(n).keys()]; for (let i = n - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-    quizSession = { key, answers: Array(q.questions.length).fill(null), orders: q.questions.map((x) => (x.choices ? shuffle(x.choices.length) : null)), submitted: false, pct: 0 };
+    const mixed = !q.questions.some((x) => x.section) && kind !== 'practice';
+    quizSession = { key, qorder: mixed ? shuffle(q.questions.length) : [...q.questions.keys()], answers: Array(q.questions.length).fill(null), orders: q.questions.map((x) => (x.choices ? shuffle(x.choices.length) : null)), submitted: false, pct: 0 };
   }
   const qs = quizSession;
   const pass = S.passScore(q);
@@ -690,7 +699,8 @@ function quiz() {
   };
 
   let lastSection = null;
-  const items = q.questions.map((x, i) => {
+  const items = (qs.qorder || [...q.questions.keys()]).map((i, pos) => {
+    const x = q.questions[i];
     const sec = kind !== 'recall' && x.section && x.section !== lastSection ? `<div class="q-section">${esc(x.section)}</div>` : '';
     if (x.section) lastSection = x.section;
     const say = x.audio ? audioSay(x.audio) : '';
@@ -714,7 +724,8 @@ function quiz() {
     return `${sec}<div class="card q">
       ${x.src ? `<div class="q-src">${esc(x.src.domain)} · ${esc(x.src.title)}</div>` : ''}
       ${kind === 'recall' && x.section ? `<div class="q-hint">${hint(x.section)}</div>` : ''}
-      <div class="q-title"><span class="n">${String(i + 1).padStart(2, '0')}</span><span class="q-text">${prompt}</span>${say}</div>
+      ${x.type === 'text' && !qs.submitted ? '<div class="q-kind">Réponse écrite</div>' : ''}
+      <div class="q-title"><span class="n">${String(pos + 1).padStart(2, '0')}</span><span class="q-text">${prompt}</span>${say}</div>
       ${body}
       ${qs.submitted && x.explain ? `<div class="explain">${icon('info', 'dim')} ${esc(x.explain)}</div>` : ''}
     </div>`;
@@ -731,7 +742,7 @@ function quiz() {
     <h1 class="h1" style="font-size:28px">${esc(title)}</h1>
     <div class="sub" style="margin-bottom:22px">${q.questions.length} questions · réussite à ${pass} %${kind !== 'recall' && kind !== 'practice' && S.bestScore(key) !== null ? ` · meilleur score ${S.bestScore(key)} %` : ''}</div>
     ${result}${intro}${items}
-    ${qs.submitted ? '' : `<div class="quiz-bar"><span class="muted mono" style="font-size:12px" id="answeredCount">${answered}/${q.questions.length} répondues</span>
+    ${qs.submitted ? '' : `<div class="quiz-bar"><span class="qb-left"><span class="muted mono" style="font-size:12px" id="answeredCount">${answered}/${q.questions.length} répondues</span><span class="qb-bar"><i id="answeredBar" style="width:${Math.round((answered / q.questions.length) * 100)}%"></i></span></span>
       <button class="btn btn-primary" data-action="submit-quiz" ${answered === q.questions.length ? '' : 'disabled'}>Valider mes réponses</button></div>`}
   </div>`;
 }
@@ -883,6 +894,7 @@ function settings() {
   }],
   "exam": { "passScore": 75, "questions": [ … ] }
 }</pre>
+      <div class="muted" style="font-size:12.5px;margin-top:12px">Règles : environ la moitié de réponses écrites (noms, dates, lieux, notions courtes) ; dans les QCM, des mauvaises réponses aussi longues et crédibles que la bonne. Les réponses écrites tolèrent accents, majuscules, articles et petites fautes (sauf avec <code>"strictText": true</code>)</div>
     </div>
 
     <div class="section-title">Zone sensible</div>
@@ -892,7 +904,7 @@ function settings() {
         <span class="gr-main"><span class="gr-title">Tout réinitialiser</span><span class="gr-sub">Efface la progression et les domaines, puis réinstalle le cours d'anglais</span></span>
       </button>
     </div>
-    <div class="dim mono" style="font-size:11.5px;padding:16px 4px">Neurone v0.11.0</div>
+    <div class="dim mono" style="font-size:11.5px;padding:16px 4px">Neurone v0.12.0</div>
   </div>`;
 }
 
@@ -1285,6 +1297,8 @@ document.addEventListener('input', (e) => {
   const n = quizSession.answers.filter((a) => a !== null && a !== '').length;
   const cnt = $('#answeredCount');
   if (cnt) cnt.textContent = `${n}/${quizSession.answers.length} répondues`;
+  const bar = $('#answeredBar');
+  if (bar) bar.style.width = Math.round((n / quizSession.answers.length) * 100) + '%';
   const btn = $('[data-action="submit-quiz"]');
   if (btn) btn.disabled = n !== quizSession.answers.length;
 });
@@ -1366,8 +1380,14 @@ async function hydrate() {
         level: c.level || d.level, icon: c.icon || d.icon, description: c.description || d.description, goal: c.goal || d.goal, source: c.source || null,
         modules: cur.modules, exam: cur.exam, works: cur.works, worksQuiz: cur.worksQuiz
       });
+      if (c.strictText || c.group === 'anglais') markStrict(d);
     } catch (e) { console.error(e); }
   }
+}
+
+function markStrict(d) {
+  const qs = [...d.modules.flatMap((m) => [...m.lessons.flatMap((l) => l.exercise?.questions || []), ...(m.quiz?.questions || [])]), ...(d.exam?.questions || [])];
+  qs.forEach((x) => { if (x.type === 'text') x.strict = true; });
 }
 
 async function syncGroups() {
