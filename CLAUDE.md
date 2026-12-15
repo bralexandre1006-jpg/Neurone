@@ -33,7 +33,7 @@ Pour chaque demande : analyser, puis recommander un modèle avant de toucher à 
 - Entraînement à volonté (Anglais débutant) : générateurs dans `src/js/gen.js` (a/an, nombres 1-99 et > 100, heure, date, comparatifs, superlatifs, prétérit), associés par titre de leçon (`BY_TITLE`) ; route `quiz` avec `gen`, kind `practice`, sans effet sur la progression
 - Œuvres : `works` (chacune avec son `quiz` de 10 questions, proposé quand on la coche) + `worksQuiz` (contrôle final, ouvert quand tout est coché) dans le JSON du cours (Communisme : `tools/communisme/works.md`, 10 films + 4 livres de poche faciles à trouver), onglet « Œuvres » ; bilans durcis dans `tools/communisme/bilans.md`
 - DA : sombre (fond #0b0b0c), style macOS (barre latérale translucide Mica, contrôles segmentés, listes groupées), passe unslop, accent ambre = « aujourd'hui », pastilles fenêtre à droite (orange réduire, vert agrandir, rouge fermer)
-- Navigation : Accueil (domaines + séance du jour) → espace domaine (onglets Parcours / Planning / Progression / Examens) ; profil (nom + photo en dataURL dans `state.profile`) via le bas de la barre latérale
+- Navigation : Accueil (domaines + séance du jour) → espace domaine (onglets Parcours / Suivi / Œuvres) ; profil (nom + photo en dataURL dans `state.profile`) via le bas de la barre latérale
 
 INSTRUCTIONS CLAUDE — VIBECODING D’APPS ANDROID
 
