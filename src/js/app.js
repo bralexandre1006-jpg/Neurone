@@ -238,7 +238,7 @@ function homeDomainCard(d) {
   const s = S.domainStats(d);
   const n = nextStep(d);
   return `
-  <div class="card dcard" data-domain="${d.id}">
+  <div class="card dcard" style="--c:${d.color}" data-domain="${d.id}">
     <div class="dcard-top">
       <div class="dc-icon" style="color:${d.color}">${icon(d.icon)}</div>
       <div class="dcard-name"><div class="dc-name">${esc(d.name)}</div><div class="dim" style="font-size:12px">${esc(d.level)}</div></div>
@@ -429,7 +429,7 @@ function domain() {
 
   const resume = `
   <div class="resume">
-    <div class="card resume-main">
+    <div class="card resume-main" style="--c:${d.color}">
       <div class="eyebrow">${n.done ? 'Terminé' : n.label === 'Commencer' ? 'Pour commencer' : 'Prochaine étape'}</div>
       <div class="resume-title">${esc(n.title)}</div>
       <div class="muted" style="font-size:13px">${esc(n.sub)}</div>
@@ -682,9 +682,9 @@ function quiz() {
   const okMsg = { exam: 'Domaine validé. Gloire au travailleur studieux, Camarade', quiz: 'Module validé, le suivant est débloqué', exercise: 'Leçon validée, elle est cochée automatiquement', recall: 'Bonne mémoire, Camarade', practice: 'Bien joué, Camarade. Encore une série ?', works: 'Tu connais tes classiques, Camarade', work: 'Œuvre maîtrisée, Camarade' }[kind];
 
   const result = qs.submitted ? `
-    <div class="card result">
-      <span class="pill ${qs.pct >= pass ? 'ok' : 'ko'}">${qs.pct >= pass ? 'Réussi' : 'Pas encore'}</span>
-      <div class="score" style="color:${qs.pct >= pass ? 'var(--green)' : 'var(--red)'}">${qs.pct}%</div>
+    <div class="card result ${qs.pct >= pass ? 'win' : 'lose'}">
+      ${ring(qs.pct, qs.pct >= pass ? 'var(--green)' : 'var(--red)', 128)}
+      <span class="pill ${qs.pct >= pass ? 'ok' : 'ko'}" style="margin-top:16px">${qs.pct >= pass ? 'Réussi' : 'Pas encore'}</span>
       <div class="muted">${qs.correct}/${q.questions.length} bonnes réponses · seuil ${pass} %</div>
       <div class="muted" style="margin-top:6px">${qs.pct >= pass ? okMsg : 'Relis les corrections ci-dessous puis retente ta chance'}</div>
       <div class="flex" style="justify-content:center;margin-top:18px">
@@ -699,7 +699,9 @@ function quiz() {
   };
 
   let lastSection = null;
-  const items = (qs.qorder || [...q.questions.keys()]).map((i, pos) => {
+  const order = qs.qorder || [...q.questions.keys()];
+  const qpos = Math.min(qs.pos || 0, order.length - 1);
+  const one = (i, pos) => {
     const x = q.questions[i];
     const sec = kind !== 'recall' && x.section && x.section !== lastSection ? `<div class="q-section">${esc(x.section)}</div>` : '';
     if (x.section) lastSection = x.section;
@@ -729,7 +731,8 @@ function quiz() {
       ${body}
       ${qs.submitted && x.explain ? `<div class="explain">${icon('info', 'dim')} ${esc(x.explain)}</div>` : ''}
     </div>`;
-  }).join('');
+  };
+  const items = qs.submitted ? `<div class="section-title" style="margin-top:28px">Correction</div>${order.map(one).join('')}` : `<div class="q-step" data-step="${qpos}">${one(order[qpos], qpos)}</div>`;
 
   const answered = qs.answers.filter((a) => a !== null && a !== '').length;
   const scopeName = (sc) => (sc === 'all' ? 'tous domaines' : (state.domains.find((x) => scopeOf(x) === sc)?.name || ''));
@@ -737,13 +740,20 @@ function quiz() {
     ? `<div class="card gate">${icon('lock')}<span><b>Rappel ${esc(scopeName(recallSet?.scope))} du jour</b><small>Réponds puis clique « Valider mes réponses » pour continuer ta séance. Une seule fois par jour pour ce domaine</small></span></div>`
     : q.intro ? `<div class="note-card prose">${q.intro}</div>` : '';
   return `
-  <div class="reader">
+  <div class="reader quiz-reader">
     <div class="eyebrow"><span style="color:${d.color}">●</span> ${esc(d.name)}</div>
     <h1 class="h1" style="font-size:28px">${esc(title)}</h1>
     <div class="sub" style="margin-bottom:22px">${q.questions.length} questions · réussite à ${pass} %${kind !== 'recall' && kind !== 'practice' && S.bestScore(key) !== null ? ` · meilleur score ${S.bestScore(key)} %` : ''}</div>
-    ${result}${intro}${items}
-    ${qs.submitted ? '' : `<div class="quiz-bar"><span class="qb-left"><span class="muted mono" style="font-size:12px" id="answeredCount">${answered}/${q.questions.length} répondues</span><span class="qb-bar"><i id="answeredBar" style="width:${Math.round((answered / q.questions.length) * 100)}%"></i></span></span>
-      <button class="btn btn-primary" data-action="submit-quiz" ${answered === q.questions.length ? '' : 'disabled'}>Valider mes réponses</button></div>`}
+    ${qs.submitted ? '' : `<div class="q-progress"><span class="qp-label">Question <b>${qpos + 1}</b> sur ${order.length}</span><span class="qp-count" id="answeredCount">${answered}/${q.questions.length} répondues</span></div>
+      <div class="qp-bar"><i style="width:${Math.round(((qpos + 1) / order.length) * 100)}%"></i></div>`}
+    ${result}${qs.submitted || qpos === 0 ? intro : ''}${items}
+    ${qs.submitted ? '' : `<div class="qnav">
+      <button class="btn btn-ghost" data-action="q-prev" ${qpos === 0 ? 'disabled' : ''}>${icon('left')}Précédente</button>
+      <div class="qdots">${order.length <= 40 ? order.map((i, p) => `<button class="qdot ${p === qpos ? 'cur' : ''} ${qs.answers[i] !== null && qs.answers[i] !== '' ? 'on' : ''}" data-action="q-jump" data-p="${p}" title="Question ${p + 1}"></button>`).join('') : ''}</div>
+      ${qpos < order.length - 1
+        ? `<button class="btn btn-primary" data-action="q-next">Suivante${icon('right')}</button>`
+        : `<button class="btn btn-primary" data-action="submit-quiz" ${answered === q.questions.length ? '' : 'disabled'} title="${answered === q.questions.length ? '' : 'Réponds à toutes les questions'}">${icon('check')}Valider</button>`}
+    </div>`}
   </div>`;
 }
 
@@ -798,24 +808,26 @@ function recall() {
   const pool = recallPool(recallScope);
   const lessons = new Set(pool.map((x) => x.src.title)).size;
   const hist = (state.progress.recalls || []).slice(-6).reverse();
+  const done = recallDoneToday(recallScope);
+  const sd = scopes.find((x) => x.id === recallScope)?.d;
+  const scopeLabel = (sc) => scopes.find((x) => x.id === sc)?.label || '';
   return `
   <div class="page-head"><div><h1 class="h1">Rappel</h1>
-    <div class="sub">Dix questions tirées au hasard dans ce que tu as déjà vu, différentes à chaque lancement. Rappels illimités : relance autant que tu veux</div></div></div>
-  <div class="card group" style="margin-bottom:20px">${scopes.filter((x) => recallPool(x.id).length).map((x) => `
-    <div class="group-row" style="cursor:default"><span class="gr-main"><span class="gr-title">${esc(x.label)}</span><span class="gr-sub">${recallDoneToday(x.id) ? 'Rappel du jour fait, leçons débloquées' : 'Rappel demandé à ta première leçon du jour'}</span></span>
-    <span class="pill ${recallDoneToday(x.id) ? 'ok' : 'wait'}">${recallDoneToday(x.id) ? 'Fait' : 'À faire'}</span></div>`).join('') || '<div class="group-row" style="cursor:default"><span class="gr-sub">Termine une leçon pour débloquer les rappels</span></div>'}</div>
-  ${scopes.length > 1 ? `<div class="segmented" style="margin-bottom:20px">${scopes.map((x) => `<button class="${x.id === recallScope ? 'on' : ''}" data-action="recall-scope" data-scope="${esc(x.id)}">${esc(x.label)}</button>`).join('')}</div>` : ''}
-  <div class="card recall-hero">
+    <div class="sub">Dix questions tirées de ce que tu as déjà vu. Les erreurs reviennent en priorité</div></div></div>
+  ${scopes.length > 1 ? `<div class="segmented" style="margin-bottom:18px">${scopes.map((x) => `<button class="${x.id === recallScope ? 'on' : ''}" data-action="recall-scope" data-scope="${esc(x.id)}">${esc(x.label)}${recallDoneToday(x.id) ? ' ✓' : ''}</button>`).join('')}</div>` : ''}
+  <div class="card recall-hero" style="--c:${sd?.color || 'var(--accent)'}">
     <div class="recall-ico">${icon('brain')}</div>
     <div style="flex:1;min-width:0">
+      <div class="flex" style="gap:10px;margin-bottom:6px"><span class="pill ${done ? 'ok' : 'wait'}">${done ? 'Fait aujourd\'hui' : 'À faire aujourd\'hui'}</span></div>
       <div class="resume-title" style="margin:0 0 4px">${pool.length ? `${Math.min(10, pool.length)} questions prêtes` : 'Rien à réviser pour l\'instant'}</div>
       <div class="muted">${pool.length ? `Tirées parmi ${pool.length} questions de ${plural(lessons, 'leçon')} et bilans déjà faits` : 'Termine au moins une leçon avec exercice pour débloquer le rappel'}</div>
     </div>
-    <button class="btn btn-primary btn-lg" data-action="start-recall" ${pool.length ? '' : 'disabled'}>Lancer un rappel${icon('right')}</button>
+    <button class="btn btn-primary btn-lg" data-action="start-recall" ${pool.length ? '' : 'disabled'}>${done ? 'Nouveau rappel' : 'Lancer le rappel'}${icon('right')}</button>
   </div>
-  ${hist.length ? `<div class="section-title" style="margin-top:24px">Derniers rappels</div><div class="card group">${hist.map((h) => `
-    <div class="group-row" style="cursor:default"><span class="gr-main"><span class="gr-title">${new Date(h.date).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}</span><span class="gr-sub">${h.n} questions</span></span>
-    <span class="pill ${h.pct >= 70 ? 'ok' : 'ko'}">${h.pct} %</span></div>`).join('')}</div>` : ''}`;
+  ${hist.length ? `<div class="section-title" style="margin-top:28px">Derniers rappels</div><div class="card group">${hist.map((h) => `
+    <div class="group-row" style="cursor:default"><span class="gr-main"><span class="gr-title">${new Date(h.date).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}</span><span class="gr-sub">${esc(scopeLabel(h.scope)) || 'Rappel'} · ${h.n} questions</span></span>
+    <span class="hist-bar"><i style="width:${h.pct}%;background:${h.pct >= 70 ? 'var(--green)' : 'var(--red)'}"></i></span>
+    <span class="mono gr-score" style="color:${h.pct >= 70 ? 'var(--green)' : '#f07a7d'}">${h.pct} %</span></div>`).join('')}</div>` : ''}`;
 }
 
 function domainWorks(d) {
@@ -904,7 +916,7 @@ function settings() {
         <span class="gr-main"><span class="gr-title">Tout réinitialiser</span><span class="gr-sub">Efface la progression et les domaines, puis réinstalle le cours d'anglais</span></span>
       </button>
     </div>
-    <div class="dim mono" style="font-size:11.5px;padding:16px 4px">Neurone v0.12.0</div>
+    <div class="dim mono" style="font-size:11.5px;padding:16px 4px">Neurone v0.13.0</div>
   </div>`;
 }
 
@@ -1151,6 +1163,19 @@ function download(name, text) {
 }
 
 /* ---------------- Actions ---------------- */
+function qStep(p) {
+  const qs = quizSession;
+  if (!qs || qs.submitted) return;
+  const n = qs.answers.length;
+  const cur = qs.pos || 0;
+  qs.pos = Math.max(0, Math.min(n - 1, p));
+  render();
+  const st = $('.q-step');
+  if (st) st.classList.add(qs.pos < cur ? 'back' : 'fwd');
+  const inp = $('.q-step [data-text]');
+  if (inp) inp.focus({ preventScroll: true });
+}
+
 const actions = {
   'new-domain': newDomainModal,
   profile: profileModal,
@@ -1210,6 +1235,9 @@ const actions = {
     render();
     $('#view').scrollTo({ top: 0, behavior: 'smooth' });
   },
+  'q-next': () => qStep((quizSession.pos || 0) + 1),
+  'q-prev': () => qStep((quizSession.pos || 0) - 1),
+  'q-jump': (el) => qStep(+el.dataset.p),
   'retry-quiz': () => { if (route.gen) return actions['start-practice'](); if (route.mi === 'recall') return actions['start-recall'](); quizSession = null; render(); $('#view').scrollTop = 0; },
   'start-practice': () => {
     const d = S.getDomain(route.id), l = d?.modules[route.mi]?.lessons[route.li], t = G.generatorFor(d, l);
@@ -1272,6 +1300,8 @@ document.addEventListener('click', (e) => {
     const [i, j] = c.dataset.choice.split(':').map(Number);
     quizSession.answers[i] = j;
     const top = $('#view').scrollTop; render(); $('#view').scrollTop = top;
+    const p = quizSession.pos || 0, key = quizSession.key;
+    if (p < quizSession.answers.length - 1) setTimeout(() => { if (quizSession && quizSession.key === key && (quizSession.pos || 0) === p && !quizSession.submitted) qStep(p + 1); }, 320);
     return;
   }
   const tg = t.closest('[data-toggle]');
@@ -1297,8 +1327,8 @@ document.addEventListener('input', (e) => {
   const n = quizSession.answers.filter((a) => a !== null && a !== '').length;
   const cnt = $('#answeredCount');
   if (cnt) cnt.textContent = `${n}/${quizSession.answers.length} répondues`;
-  const bar = $('#answeredBar');
-  if (bar) bar.style.width = Math.round((n / quizSession.answers.length) * 100) + '%';
+  const dot = $('.qdot.cur');
+  if (dot) dot.classList.toggle('on', t.value.trim() !== '');
   const btn = $('[data-action="submit-quiz"]');
   if (btn) btn.disabled = n !== quizSession.answers.length;
 });
@@ -1306,13 +1336,17 @@ document.addEventListener('keydown', (e) => {
   const t = e.target.closest?.('[data-text]');
   if (!t || e.key !== 'Enter') return;
   e.preventDefault();
-  const all = [...document.querySelectorAll('[data-text]')];
-  const next = all[all.indexOf(t) + 1];
-  if (next) next.focus(); else $('[data-action="submit-quiz"]')?.click();
+  ($('[data-action="q-next"]') || $('[data-action="submit-quiz"]'))?.click();
 });
 
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && !$('#modalRoot').hidden) closeModal();
+  if (route.name === 'quiz' && quizSession && !quizSession.submitted && !e.target.closest?.('input, textarea') && $('#modalRoot').hidden) {
+    if (e.key === 'ArrowRight') qStep((quizSession.pos || 0) + 1);
+    if (e.key === 'ArrowLeft') qStep((quizSession.pos || 0) - 1);
+    const k = +e.key;
+    if (k >= 1 && k <= 9) document.querySelectorAll('.q-step [data-choice]')[k - 1]?.click();
+  }
 });
 
 /* ---------------- Sidebar ---------------- */
