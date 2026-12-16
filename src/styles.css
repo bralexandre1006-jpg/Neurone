@@ -1390,3 +1390,15 @@ input:focus, textarea:focus, select:focus, .q-step .answer:focus { outline: none
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
 .q-title, .q .q-text, h1, .h1 { text-wrap: pretty; }
+
+/* police : plus grasse, rendu proche de SF Pro */
+body { font-weight: 500; letter-spacing: -.011em; font-feature-settings: "kern", "calt", "ss03"; font-variant-numeric: normal; }
+.pct, .count, .dcard-pct, .ring b, .q-progress, .mono, .hist-bar + *, .gr-meta { font-variant-numeric: tabular-nums; }
+h1, .h1, .go-hero h2 { font-weight: 800; letter-spacing: -.032em; }
+h2, h3, .card-title, .module-title, .q-title, .dcard-name, .result b { font-weight: 700; letter-spacing: -.022em; }
+.gr-title, .nav-item.active, .btn, .segmented button, .menu-item, .who-name, .crumbs button:last-child, strong, b { font-weight: 600; }
+.nav-item, .segmented button:not(.on) { font-weight: 500; }
+.eyebrow, .section-title, .side-label { font-weight: 700; letter-spacing: .06em; }
+.prose { font-weight: 450; letter-spacing: -.006em; }
+.prose h2, .prose h3 { font-weight: 750; }
+.dim, .muted, .gr-sub, .sub { font-weight: 500; }
