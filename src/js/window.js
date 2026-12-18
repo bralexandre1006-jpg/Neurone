@@ -1,4 +1,5 @@
 export function initWindow() {
+  document.querySelectorAll('.win-controls button').forEach((b) => (b.tabIndex = -1));
   const tauri = window.__TAURI__;
   const win = tauri?.window?.getCurrentWindow?.();
   const bind = (id, fn) => document.getElementById(id).addEventListener('click', (e) => { e.stopPropagation(); fn(); });
@@ -12,5 +13,5 @@ export function initWindow() {
   }
   bind('winMin', () => win.minimize());
   bind('winMax', () => win.toggleMaximize());
-  bind('winClose', () => win.close());
+  bind('winClose', () => { window.dispatchEvent(new Event('neurone-flush')); win.close(); });
 }

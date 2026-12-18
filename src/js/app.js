@@ -19,7 +19,7 @@ let route = { name: 'home' };
 let catalog = [];
 let quizSession = null;
 let subnavClosed = false;
-let recallSet = null;
+let recallSet = null, lastDict = null;
 let practiceSet = null;
 let recallScope = 'all';
 let recallNext = null;
@@ -211,6 +211,8 @@ function render() {
   if (html === null) return;
   $('#view').innerHTML = `<div class="view-inner">${html}</div>`;
   document.documentElement.classList.toggle('say-on', englishCtx());
+  const dp = document.querySelector('.q-step .dict-play');
+  if (dp && !quizSession?.submitted && dp.dataset.t !== lastDict) { lastDict = dp.dataset.t; setTimeout(() => sayEn(lastDict), 250); }
   hydrateAudio($('#view'));
   requestAnimationFrame(onViewScroll);
   requestAnimationFrame(() => document.querySelectorAll('[data-w]').forEach((el) => (el.style.width = el.dataset.w + '%')));
@@ -267,7 +269,7 @@ function home() {
       <h1 class="h1">Bonjour ${esc(state.profile.name || 'Camarade')}</h1>
       <div class="sub">${now.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}</div>
     </div>
-    <div class="chips"><span class="chip">${icon('trophy')}${st ? plural(st, 'jour') : '0 jour'} de série</span><span class="chip">${icon('clock')}${fmtMin(week)} cette semaine</span></div>
+    <div class="chips">${st ? `<span class="chip">${icon('trophy')}${plural(st, 'jour')} de série</span>` : ''}<span class="chip">${icon('clock')}${fmtMin(week)} cette semaine</span></div>
   </div>
   ${hero}
   <div class="home-grid">
@@ -491,8 +493,57 @@ function domain() {
   </div>`;
 
   const tabs = `<div class="segmented" role="tablist">${tabsFor(d).map((t) => `<button class="${t.id === tab ? 'on' : ''}" data-go='${JSON.stringify({ name: 'domain', id: d.id, tab: t.id })}'>${t.label}</button>`).join('')}</div>`;
-  const body = { parcours: domainParcours, suivi: (x) => planCard(x) + `<div class="section-gap"></div>` + domainProgress(x), entrainement: domainTrain, oeuvres: domainWorks }[tab](d);
+  const body = { parcours: domainParcours, suivi: (x) => planCard(x) + `<div class="section-gap"></div>` + domainProgress(x) + domainStatsCard(x), entrainement: domainTrain, oeuvres: domainWorks }[tab](d);
   return head + switcher + resume + tabs + `<div class="tab-body">${body}</div>`;
+}
+
+function dictPool(d) {
+  const seen = new Set(), out = [];
+  S.groupMembers(d).filter((x) => S.isUnlocked(x)).forEach((x) => x.modules.forEach((m) => m.lessons.forEach((l) => {
+    if (!S.isLessonDone(x, l)) return;
+    (l.exercise?.questions || []).forEach((q) => {
+      if (q.type !== 'text' || !q.accept?.[0]) return;
+      const nb = (q.q.match(/_{3,}/g) || []).length;
+      let t = nb === 1 && !/^\s*_{3,}\s*$/.test(q.q) ? String(q.q).replace(/^\s*(\d+[.)]|[a-z]\))\s*/i, '').replace(/_{3,}/, q.accept[0]) : nb === 1 && q.accept[0].split(' ').length >= 3 ? q.accept[0] : '';
+      t = t.replace(/\([^)]*\)/g, ' ').replace(/\s+([.,?!])/g, '$1').replace(/\s+/g, ' ').trim();
+      t = (t.match(/^.*?[.?!](?=\s|$)/) || [t])[0].trim();
+      const n = t.split(' ').length;
+      if (n < 3 || n > 14 || !/^[A-Za-z][A-Za-z0-9 ',.?!-]*$/.test(t) || !/^[A-Z]/.test(t) || seen.has(t.toLowerCase())) return;
+      seen.add(t.toLowerCase());
+      out.push({ t, src: { domain: domainLabel(x), title: l.title, go: { name: 'domain', id: x.id } } });
+    });
+  })));
+  return out;
+}
+function buildDictee(d) {
+  const pool = dictPool(d).map((x) => [Math.random(), x]).sort((a, b) => a[0] - b[0]).map((x) => x[1]).slice(0, RECALL_N);
+  lastDict = null;
+  if (pool.length < 3) return false;
+  recallSet = { id: Date.now(), scope: scopeOf(d), train: true, dict: true, q: { passScore: RECALL_PASS, questions: pool.map((p, i) => ({
+    type: 'text', q: p.t, dictate: p.t, accept: [p.t], strict: true, ctx: 'Dictée · clique sur Écouter autant de fois que nécessaire', qid: `dict:${i}`, src: p.src
+  })) } };
+  return true;
+}
+function domainStatsCard(d) {
+  const miss = state.progress.recallMiss || {};
+  const rows = d.modules.map((m, i) => {
+    const sc = [...m.lessons.filter((l) => l.exercise).map((l) => S.bestScore(S.exerciseKey(d, l))), m.quiz ? S.bestScore(S.quizKey(d, m)) : null].filter((x) => x !== null);
+    return { m, i, n: sc.length, avg: sc.length ? Math.round(sc.reduce((a, b) => a + b, 0) / sc.length) : null };
+  }).filter((r) => r.n);
+  const byLesson = new Map();
+  d.modules.forEach((m) => {
+    m.lessons.forEach((l) => { const k = `${d.id}/${l.id}#`; const c = Object.entries(miss).filter(([q]) => q.startsWith(k) || q.startsWith('gen:' + k)).reduce((a, [, v]) => a + v, 0); if (c) byLesson.set(l.title, (byLesson.get(l.title) || 0) + c); });
+    if (m.quiz) { const k = S.quizKey(d, m) + '#'; const c = Object.entries(miss).filter(([q]) => q.startsWith(k)).reduce((a, [, v]) => a + v, 0); if (c) byLesson.set(m.quiz.title ? `${m.quiz.title} · ${m.title}` : `Test · ${m.title}`, c); }
+  });
+  const top = [...byLesson.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6);
+  if (!rows.length && !top.length) return '';
+  const col = (v) => (v >= 80 ? 'var(--green)' : v >= 60 ? 'var(--accent)' : 'var(--red)');
+  return `<div class="grid two stats-more">
+    ${rows.length ? `<div class="card"><div class="section-title" style="margin-top:0">Réussite par module</div>${rows.map((r) => `
+      <div class="mod-rate"><span class="mod-num small">${String(r.i + 1).padStart(2, '0')}</span><span class="mr-t">${esc(r.m.title)}</span><span class="mr-bar"><i style="width:${r.avg}%;background:${col(r.avg)}"></i></span><b class="mono">${r.avg} %</b></div>`).join('')}</div>` : ''}
+    ${top.length ? `<div class="card"><div class="section-title" style="margin-top:0">Notions les plus ratées</div>${top.map(([t, c]) => `
+      <div class="mod-rate"><span class="mr-t">${esc(t)}</span><span class="pill ko">${plural(c, 'erreur')}</span></div>`).join('')}</div>` : ''}
+  </div>`;
 }
 
 function domainTrain(d) {
@@ -508,6 +559,14 @@ function domainTrain(d) {
     </div>
     <button class="btn btn-primary btn-lg" data-action="start-train" data-id="${d.id}" ${pool.length ? '' : 'disabled'}>S'entraîner${icon('right')}</button>
   </div>
+  ${d.group === 'anglais' || d.lang === 'en' ? (() => { const n = dictPool(d).length; return `<div class="card recall-hero" style="--c:${d.color};margin-top:16px">
+    <div class="recall-ico">${icon('headphones')}</div>
+    <div style="flex:1;min-width:0">
+      <div class="resume-title" style="margin:0 0 4px">Dictée</div>
+      <div class="muted">${n >= 3 ? `L'app lit ${Math.min(RECALL_N, n)} phrases anglaises de tes leçons, tu les écris. Ponctuation et majuscules ignorées` : 'Termine quelques leçons pour débloquer la dictée'}</div>
+    </div>
+    <button class="btn btn-lg" data-action="start-dict" data-id="${d.id}" ${n >= 3 ? '' : 'disabled'}>Commencer${icon('right')}</button>
+  </div>`; })() : ''}
   ${errs.length ? `<div class="section-title" style="margin-top:28px">Erreurs fréquentes</div><div class="card group">${errs.slice(0, 8).map((x) => `
     <div class="group-row" style="cursor:default"><span class="gr-main"><span class="gr-title">${esc(String(x.q).replace(/_{3,}/g, '…'))}</span><span class="gr-sub">${esc(x.src.title)}${String(x.q).length < 24 && (x.section || x.ctx) ? ` · ${esc(x.section || x.ctx)}` : ''} · réponse : ${esc(ans(x))}</span></span>
     <span class="pill ko">${miss[x.qid] >= 4 ? 'Souvent ratée' : 'Ratée'}</span></div>`).join('')}</div>` : ''}`;
@@ -709,7 +768,7 @@ const RECALL_D = { id: 'recall', name: 'Rappel', color: 'var(--accent)', modules
 
 function quizCtx() {
   if (route.gen) return practiceSet && practiceSet.id === route.gen ? { d: practiceSet.d, l: practiceSet.l, q: practiceSet.q, key: 'practice:' + practiceSet.id, title: `Entraînement : ${practiceSet.l.title}`, kind: 'practice' } : null;
-  if (route.mi === 'train') { const td = S.getDomain(route.id); return td && recallSet?.train ? { d: td, q: recallSet.q, key: 'train:' + recallSet.id, title: 'Entraînement', kind: 'train' } : null; }
+  if (route.mi === 'train') { const td = S.getDomain(route.id); return td && recallSet?.train ? { d: td, q: recallSet.q, key: 'train:' + recallSet.id, title: recallSet.dict ? 'Dictée' : 'Entraînement', kind: 'train' } : null; }
   if (route.mi === 'recall') return recallSet ? { d: RECALL_D, q: recallSet.q, key: 'recall:' + recallSet.id, title: 'Rappel', kind: 'recall' } : null;
   const d = S.getDomain(route.id);
   if (d && route.mi === 'work') {
@@ -730,7 +789,7 @@ function quizCtx() {
 
 function answerOk(x, a) {
   if (a === null || a === undefined) return false;
-  if (x.type === 'text') return S.matchText(a, x.accept, x.strict);
+  if (x.type === 'text') return S.matchText(a, x.accept, x.strict, !x.noContract);
   return a === x.answer;
 }
 
@@ -779,7 +838,7 @@ function quiz() {
     const sec = kind !== 'recall' && kind !== 'train' && x.section && x.section !== lastSection ? `<div class="q-section">${esc(x.section)}</div>` : '';
     if (x.section) lastSection = x.section;
     const say = x.audio ? audioSay(x.audio) : '';
-    const prompt = promptHTML(x);
+    const prompt = x.dictate ? `Écris la phrase que tu entends <button class="btn btn-sm dict-play" data-action="say-dict" data-t="${esc(x.dictate)}">${icon('volume')}Écouter</button>` : promptHTML(x);
     let body;
     if (x.type === 'text') {
       const ok = qs.submitted && answerOk(x, qs.answers[i]);
@@ -798,7 +857,7 @@ function quiz() {
     }
     return `${sec}<div class="card q">
       ${x.src ? `<div class="q-src">${esc(x.src.domain)} · ${esc(x.src.title)}</div>` : ''}
-      ${(kind === 'recall' || kind === 'train') && (x.section || x.ctx) ? `<div class="q-hint">${x.section ? hint(x.section) : esc(x.ctx)}</div>` : ''}
+      ${(kind === 'recall' || kind === 'train') && (x.section || x.ctx) ? `<div class="q-hint">${x.section ? hint(x.section) : esc(x.ctx)}</div>` : x.ctx ? `<div class="q-hint">${esc(x.ctx)}</div>` : ''}
       ${x.type === 'text' && !qs.submitted ? '<div class="q-kind">Réponse écrite</div>' : ''}
       <div class="q-title"><span class="n">${String(pos + 1).padStart(2, '0')}</span><span class="q-text">${prompt}</span>${say}</div>
       ${body}
@@ -853,6 +912,7 @@ function promptHTML(x) {
   return esc(x.q).replace(/_{3,}/g, blank);
 }
 
+const needsLesson = (x) => /^\s*_{3,}\s*$/.test(x.q || '') && !x.words?.length && (x.choices?.length || 0) > 5;
 function recallPool(scope) {
   const out = [];
   state.domains.forEach((d) => {
@@ -865,7 +925,7 @@ function recallPool(scope) {
         const src = { domain: domainLabel(d), title: l.title, go: { name: 'lesson', id: d.id, mi, li } };
         const g0 = G.generatorFor(d, l);
         const ctx = ctxText(l.exercise?.intro) || (g0 ? G.generate(g0, 1)[0]?.section : '') || `Exercice de la leçon « ${l.title} »`;
-        l.exercise?.questions.forEach((x, i) => out.push({ ...x, ctx, qid: `${skey}#${i}`, skey, t, src }));
+        l.exercise?.questions.forEach((x, i) => { if (!needsLesson(x)) out.push({ ...x, ctx, qid: `${skey}#${i}`, skey, t, src }); });
         const g = G.generatorFor(d, l);
         if (g) G.generate(g, 3).forEach((x, i) => out.push({ ...x, qid: `gen:${skey}#${i}`, skey, t, src }));
       });
@@ -874,7 +934,7 @@ function recallPool(scope) {
         const qk = S.quizKey(d, m), t = Math.max(...(state.progress.attempts[qk] || []).map((a) => a.date || 0), 0);
         m.quiz.questions.forEach((x, i) => {
           if (x.section) sec = x.section;
-          out.push({ ...x, section: x.section || sec, ctx: ctxText(m.quiz.intro), qid: `${qk}#${i}`, skey: qk, t, src: { domain: domainLabel(d), title: m.quiz.title || m.title, go: { name: 'domain', id: d.id } } });
+          out.push({ ...x, section: x.section || sec, ctx: x.ctx || ctxText(m.quiz.intro), qid: `${qk}#${i}`, skey: qk, t, src: { domain: domainLabel(d), title: m.quiz.title || m.title, go: { name: 'domain', id: d.id } } });
         });
       }
     });
@@ -982,6 +1042,12 @@ function settings() {
         <span class="gr-main"><span class="gr-title">Restaurer une sauvegarde</span><span class="gr-sub">Remplace les données actuelles par celles du fichier</span></span>
         <span class="dim">${icon('chevron')}</span>
       </button>
+      ${state.backup?.dir ? `<button class="group-row" data-action="open-backups" title="Copier le chemin">
+        <span class="gr-ico">${icon('check')}</span>
+        <span class="gr-main"><span class="gr-title">Copie automatique quotidienne</span><span class="gr-sub">Dernière : ${esc(state.backup.last || '')} · 8 copies gardées dans ${esc(state.backup.dir)}</span></span>
+        <span class="dim">${icon('chevron')}</span>
+      </button>` : invoke ? `<div class="group-row" style="cursor:default"><span class="gr-ico">${icon('clock')}</span><span class="gr-main"><span class="gr-title">Copie automatique quotidienne</span><span class="gr-sub">${state.backup?.error ? 'Échec : ' + esc(state.backup.error) : 'Première copie au prochain lancement'}</span></span></div>` : ''}
+      ${S.corruptCopy() ? `<button class="group-row" data-action="dl-corrupt"><span class="gr-ico">${icon('download')}</span><span class="gr-main"><span class="gr-title">Ancienne sauvegarde illisible</span><span class="gr-sub">Télécharger la copie brute mise de côté</span></span><span class="dim">${icon('chevron')}</span></button>` : ''}
     </div>
 
     <div class="section-title">Cursus</div>
@@ -1012,7 +1078,7 @@ function settings() {
         <span class="gr-main"><span class="gr-title">Tout réinitialiser</span><span class="gr-sub">Efface la progression et les domaines, puis réinstalle le cours d'anglais</span></span>
       </button>
     </div>
-    <div class="dim mono" style="font-size:11.5px;padding:16px 4px">Neurone v0.14.0</div>
+    <div class="dim mono" style="font-size:11.5px;padding:16px 4px">Neurone v0.15.0</div>
   </div>`;
 }
 
@@ -1340,7 +1406,7 @@ const actions = {
   'q-next': () => qStep((quizSession.pos || 0) + 1),
   'q-prev': () => qStep((quizSession.pos || 0) - 1),
   'q-jump': (el) => qStep(+el.dataset.p),
-  'retry-quiz': () => { if (route.gen) return actions['start-practice'](); if (route.mi === 'train') return actions['start-train']({ dataset: { id: route.id } }); if (route.mi === 'recall') return actions['start-recall'](); quizSession = null; render(); $('#view').scrollTop = 0; },
+  'retry-quiz': () => { if (route.gen) return actions['start-practice'](); if (route.mi === 'train') return actions[recallSet?.dict ? 'start-dict' : 'start-train']({ dataset: { id: route.id } }); if (route.mi === 'recall') return actions['start-recall'](); quizSession = null; render(); $('#view').scrollTop = 0; },
   'start-practice': () => {
     const d = S.getDomain(route.id), l = d?.modules[route.mi]?.lessons[route.li], t = G.generatorFor(d, l);
     if (!t) return;
@@ -1359,6 +1425,13 @@ const actions = {
     quizSession = null;
     go({ name: 'quiz', mi: 'train', id: d.id });
   },
+  'start-dict': (el) => {
+    const d = S.getDomain(el.dataset.id || route.id);
+    if (!d || !buildDictee(d)) return toast('Termine quelques leçons pour débloquer la dictée', false);
+    quizSession = null;
+    go({ name: 'quiz', mi: 'train', id: d.id });
+  },
+  'say-dict': (el) => sayEn(el.dataset.t),
   'recall-scope': (el) => { recallScope = el.dataset.scope; render(); },
   'toggle-work': (el) => {
     const k = el.dataset.key;
@@ -1374,9 +1447,12 @@ const actions = {
       (m) => { $('#wGo', m).onclick = () => { closeModal(); go({ name: 'quiz', id: d.id, mi: 'work', w: w.id }); }; });
     }
   },
+  'dl-corrupt': () => { const raw = S.corruptCopy(); if (raw) download(`neurone-illisible-${S.today()}.json`, raw); closeModal(); },
+  'open-backups': () => { navigator.clipboard?.writeText(state.backup?.dir || '').then(() => toast('Chemin copié')); },
   export: () => { download(`neurone-sauvegarde-${S.today()}.json`, S.exportAll()); toast('Sauvegarde exportée'); },
   'import-all': () => pickFile((text) => confirmModal('Restaurer cette sauvegarde ?', 'Tes données actuelles seront remplacées par celles du fichier.', 'Restaurer', () => {
-    try { S.importAll(text); toast('Sauvegarde restaurée'); go(HOME); } catch (e) { toast(e.message, false); }
+    try { S.importAll(text); } catch (e) { return toast(e.message, false); }
+    hydrate().then(syncPassedExercises).finally(() => { S.save(); toast('Sauvegarde restaurée'); go(HOME); });
   })),
   reset: () => confirmModal('Tout réinitialiser ?', 'Toute ta progression et tes domaines seront effacés. Exporte une sauvegarde avant si besoin.', 'Réinitialiser', () => {
     S.resetAll(); seed().finally(() => { toast('Application réinitialisée'); go(HOME); });
@@ -1456,10 +1532,14 @@ document.addEventListener('keydown', (e) => {
 });
 
 /* ---------------- Sidebar ---------------- */
+const narrowMq = matchMedia('(max-width: 900px)');
+let narrowOpen = false;
+const applySidebar = () => $('#app').classList.toggle('collapsed', narrowMq.matches ? !narrowOpen : !!state.settings.collapsed);
+narrowMq.addEventListener('change', () => { narrowOpen = false; applySidebar(); });
 function toggleSidebar() {
-  state.settings.collapsed = !state.settings.collapsed;
-  $('#app').classList.toggle('collapsed', state.settings.collapsed);
-  S.save();
+  if (narrowMq.matches) narrowOpen = !narrowOpen;
+  else { state.settings.collapsed = !state.settings.collapsed; S.save(); }
+  applySidebar();
 }
 
 $('#brandMark').outerHTML = BRAND;
@@ -1483,7 +1563,7 @@ function onViewScroll() {
 }
 $('#view').addEventListener('scroll', onViewScroll, { passive: true });
 $('#addDomainSide').dataset.action = 'new-domain';
-$('#app').classList.toggle('collapsed', !!state.settings.collapsed);
+applySidebar();
 
 async function loadCatalog() {
   try { catalog = await (await fetch('courses/index.json')).json(); } catch { catalog = []; }
@@ -1508,12 +1588,17 @@ async function seed() {
 }
 
 initWindow();
+const courseCache = new Map();
+const fetchCourse = (entry) => {
+  if (!courseCache.has(entry.file)) courseCache.set(entry.file, fetch(entry.file).then((r) => r.json()).catch((e) => { courseCache.delete(entry.file); throw e; }));
+  return courseCache.get(entry.file).then((c) => structuredClone(c));
+};
 async function hydrate() {
-  for (const d of state.domains) {
+  await Promise.all(state.domains.map(async (d) => {
     const entry = catalog.find((c) => c.id === d.courseId);
-    if (!entry) continue;
+    if (!entry) return;
     try {
-      const c = await (await fetch(entry.file)).json();
+      const c = await fetchCourse(entry);
       const cur = S.normalizeCurriculum(c);
       Object.assign(d, {
         fromLibrary: true, group: c.group || null, levelOrder: c.levelOrder || 1, unlock: c.unlock || null,
@@ -1522,12 +1607,15 @@ async function hydrate() {
       });
       if (c.strictText || c.group === 'anglais') markStrict(d);
     } catch (e) { console.error(e); }
-  }
+  }));
 }
 
 function markStrict(d) {
   const qs = [...d.modules.flatMap((m) => [...m.lessons.flatMap((l) => l.exercise?.questions || []), ...(m.quiz?.questions || [])]), ...(d.exam?.questions || [])];
   qs.forEach((x) => { if (x.type === 'text') x.strict = true; });
+  const noC = new Set();
+  d.modules.forEach((m) => m.lessons.forEach((l) => { if (/contraction/i.test(l.title)) (l.exercise?.questions || []).forEach((x) => noC.add(x.q)); }));
+  qs.forEach((x) => { if (noC.has(x.q) || /contraction/i.test(x.section || '')) x.noContract = true; });
 }
 
 async function syncGroups() {
@@ -1557,6 +1645,27 @@ async function autoInstall() {
   }
 }
 
+const invoke = window.__TAURI__?.core?.invoke;
+async function autoBackup() {
+  if (!invoke || !state.domains.length) return;
+  const b = (state.backup ||= {});
+  if (b.last === S.today()) return;
+  try {
+    S.flush();
+    b.dir = await invoke('backup_save', { day: S.today(), data: S.exportAll() });
+    b.last = S.today();
+    b.error = null;
+  } catch (e) { b.error = String(e); console.error(e); }
+  S.save();
+}
+function corruptNotice() {
+  if (!state.recoveredFromCorrupt) return;
+  delete state.recoveredFromCorrupt;
+  openModal(`<div class="modal-head"><div class="h2">Sauvegarde illisible</div><div class="muted" style="margin-top:4px">Les données enregistrées n'ont pas pu être lues. Une copie brute a été mise de côté, rien n'a été effacé</div></div>
+    <div class="modal-body"><div class="muted">Tu peux la télécharger pour la confier à quelqu'un qui la réparera, ou restaurer une sauvegarde exportée${invoke ? ' (une copie automatique est faite chaque jour, son dossier est indiqué dans Paramètres)' : ''}</div></div>
+    <div class="modal-foot"><button class="btn btn-ghost" data-close>Fermer</button><button class="btn btn-primary" data-action="dl-corrupt">Télécharger la copie</button></div>`);
+}
+
 function syncPassedExercises() {
   let changed = false;
   state.domains.forEach((d) => d.modules.forEach((m) => m.lessons.forEach((l) => {
@@ -1570,4 +1679,6 @@ function syncPassedExercises() {
   if (changed) S.save();
 }
 
-loadCatalog().then(hydrate).then(seed).then(syncGroups).then(autoInstall).then(syncPassedExercises).catch(console.error).finally(render);
+const startup = loadCatalog().then(hydrate).then(seed).then(syncGroups).then(autoInstall).then(syncPassedExercises).catch(console.error).finally(render);
+startup.then(corruptNotice).then(autoBackup);
+S.onSaveError(() => toast('Impossible d\'enregistrer : exporte une sauvegarde dans Paramètres', false));

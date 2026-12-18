@@ -18,8 +18,11 @@ function load() {
   try {
     const raw = localStorage.getItem(KEY);
     if (!raw) return blank();
-    const s = JSON.parse(raw);
-    if (!s || !Array.isArray(s.domains)) return blank();
+    let s;
+    try { s = JSON.parse(raw); } catch { s = null; }
+    if (!s || !Array.isArray(s.domains)) return corrupted(raw);
+    s.domains = s.domains.filter((d) => d && typeof d === 'object' && d.id);
+    s.domains.forEach((d) => { if (!Array.isArray(d.modules)) d.modules = []; });
     s.progress ||= { lessons: {}, attempts: {}, log: {} };
     s.progress.lessons ||= {};
     s.progress.attempts ||= {};
@@ -34,20 +37,27 @@ function load() {
 
 export const state = load();
 
-let saveTimer = 0;
+let saveTimer = 0, saveFailed = null;
+export const onSaveError = (fn) => { saveFailed = fn; };
+function writeNow() {
+  clearTimeout(saveTimer);
+  saveTimer = 0;
+  try { localStorage.setItem(KEY, serialize()); return true; } catch (e) { console.error(e); saveFailed?.(e); return false; }
+}
 export function save() {
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => {
-    try { localStorage.setItem(KEY, serialize()); } catch (e) { console.error(e); }
-  }, 150);
+  saveTimer = setTimeout(writeNow, 150);
 }
-window.addEventListener('beforeunload', () => {
-  try { localStorage.setItem(KEY, serialize()); } catch {}
-});
+export function flush() { if (saveTimer) writeNow(); }
+window.addEventListener('beforeunload', writeNow);
+window.addEventListener('pagehide', writeNow);
+window.addEventListener('neurone-flush', writeNow);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flush(); });
 
 function serialize() {
   return JSON.stringify(state, function (k, v) {
-    if ((k === 'modules' || k === 'exam') && this && this.courseId && this.fromLibrary) return undefined;
+    if ((k === 'modules' || k === 'exam' || k === 'works' || k === 'worksQuiz') && this && this.courseId && this.fromLibrary) return undefined;
+    if (k === 'recoveredFromCorrupt') return undefined;
     return v;
   });
 }
@@ -77,6 +87,22 @@ const loose = (t) => norm(t)
   .replace(/[«»"()\-–—.,;:!?]/g, ' ')
   .replace(/^(l'|d'|(le|la|les|un|une|des|du|de la|de|the|a|an) )/, '')
   .replace(/\s+/g, ' ').trim();
+function corrupted(raw) {
+  try { localStorage.setItem(KEY + '.illisible', raw); } catch {}
+  const b = blank();
+  b.recoveredFromCorrupt = true;
+  return b;
+}
+export const corruptCopy = () => { try { return localStorage.getItem(KEY + '.illisible'); } catch { return null; } };
+
+const CONTRACT = [
+  [/\bcan't\b/g, 'cannot'], [/\bcan not\b/g, 'cannot'], [/\bwon't\b/g, 'will not'], [/\bshan't\b/g, 'shall not'], [/\bain't\b/g, 'is not'],
+  [/\b(\w+)n't\b/g, '$1 not'], [/\bi'm\b/g, 'i am'], [/\b(you|we|they|who|what|there)'re\b/g, '$1 are'],
+  [/\b(i|you|we|they|who|what|there|that)'ve\b/g, '$1 have'], [/\b(i|you|he|she|it|we|they|who|what|there|that)'ll\b/g, '$1 will'],
+  [/\b(i|you|he|she|it|we|they|who|there|that)'d\b/g, '$1 would'], [/\b(it|he|she|that|what|there|here|who|where|how|let)'s\b/g, (m, w) => (w === 'let' ? 'let us' : w + ' is')]
+];
+const expand = (t) => CONTRACT.reduce((x, [re, to]) => x.replace(re, to), t);
+
 function lev(a, b) {
   if (Math.abs(a.length - b.length) > 2) return 3;
   let p = Array.from({ length: b.length + 1 }, (_, i) => i);
@@ -87,9 +113,13 @@ function lev(a, b) {
   }
   return p[b.length];
 }
-export function matchText(answer, accept, strict = false) {
+export function matchText(answer, accept, strict = false, contractions = true) {
   if (accept.some((a) => norm(a) === norm(answer))) return true;
-  if (strict) return false;
+  if (strict) {
+    if (!contractions || !norm(answer)) return false;
+    const x = expand(norm(answer).replace(/[.!?]+$/, ''));
+    return accept.some((a) => expand(norm(a).replace(/[.!?]+$/, '')) === x);
+  }
   const x = loose(answer);
   if (!x) return false;
   return accept.some((a) => {
@@ -257,6 +287,9 @@ function normQuiz(q) {
       if (x.section) o.section = String(x.section);
       if (x.audio) o.audio = String(x.audio);
       if (x.explain) o.explain = String(x.explain);
+      if (x.ctx) o.ctx = String(x.ctx);
+      if (x.strict) o.strict = true;
+      if (x.noContract) o.noContract = true;
       if (Array.isArray(x.words) && x.words.length) o.words = x.words.map(String);
       if (x.type === 'text') {
         o.type = 'text';
@@ -286,8 +319,11 @@ export function exportAll() {
 }
 
 export function importAll(text) {
-  const s = JSON.parse(text);
-  if (!Array.isArray(s.domains) || !s.progress) throw new Error('Sauvegarde Neurone invalide.');
+  let s;
+  try { s = JSON.parse(text); } catch { throw new Error('Ce fichier n\'est pas une sauvegarde Neurone lisible.'); }
+  if (!s || !Array.isArray(s.domains) || !s.progress) throw new Error('Sauvegarde Neurone invalide.');
+  s.domains.forEach((d) => { if (!Array.isArray(d.modules)) d.modules = []; });
+  s.progress.lessons ||= {}; s.progress.attempts ||= {}; s.progress.log ||= {};
   state.domains = s.domains;
   state.progress = s.progress;
   state.settings = s.settings || state.settings;

@@ -39,6 +39,14 @@ const AAN = [
   ['house', 'maison', 'a'], ['horse', 'cheval', 'a'], ['hat', 'chapeau', 'a'], ['hospital', 'hôpital', 'a'], ['dog', 'chien', 'a'], ['book', 'livre', 'a'],
   ['car', 'voiture', 'a'], ['year', 'année', 'a'], ['window', 'fenêtre', 'a'], ['table', 'table', 'a'], ['school', 'école', 'a'], ['yard', 'cour', 'a'],
   ['one-way street', 'rue à sens unique', 'a'], ['useful tool', 'outil utile', 'a'], ['big apple', 'grosse pomme', 'a'], ['young man', 'jeune homme', 'a'],
+  ['animal', 'animal', 'an'], ['actor', 'acteur', 'an'], ['answer', 'réponse', 'an'], ['office', 'bureau', 'an'], ['hour later', 'heure plus tard', 'an'],
+  ['interesting book', 'livre intéressant', 'an'], ['email', 'e-mail', 'an'], ['example', 'exemple', 'an'], ['accident', 'accident', 'an'], ['address', 'adresse', 'an'],
+  ['empty box', 'boîte vide', 'an'], ['angry dog', 'chien en colère', 'an'], ['expensive car', 'voiture chère', 'an'], ['opinion', 'opinion', 'an'], ['image', 'image', 'an'],
+  ['umpire', 'arbitre', 'an'], ['ugly shirt', 'chemise moche', 'an'], ['honour', 'honneur', 'an'], ['MP3 player', 'lecteur MP3', 'an'], ['FBI agent', 'agent du FBI', 'an'],
+  ['unit', 'unité', 'a'], ['union', 'syndicat', 'a'], ['euro', 'euro', 'a'], ['UFO', 'OVNI', 'a'], ['usual day', 'jour habituel', 'a'], ['one-euro coin', "pièce d'un euro", 'a'],
+  ['holiday', 'vacances', 'a'], ['history book', "livre d'histoire", 'a'], ['happy child', 'enfant heureux', 'a'], ['hotel', 'hôtel', 'a'], ['cat', 'chat', 'a'], ['pen', 'stylo', 'a'],
+  ['friend', 'ami', 'a'], ['bike', 'vélo', 'a'], ['job', 'travail', 'a'], ['song', 'chanson', 'a'], ['teacher', 'professeur', 'a'], ['new idea', 'nouvelle idée', 'a'],
+  ['red apple', 'pomme rouge', 'a'], ['small egg', 'petit œuf', 'a'], ['European city', 'ville européenne', 'a'], ['useful idea', 'idée utile', 'a'], ['yellow umbrella', 'parapluie jaune', 'a'],
 ];
 
 const ADJ = [
@@ -55,6 +63,18 @@ const ADJ = [
   ['interesting', 'intéressant', 'more interesting', 'most interesting'], ['comfortable', 'confortable', 'more comfortable', 'most comfortable'],
   ['dangerous', 'dangereux', 'more dangerous', 'most dangerous'], ['important', 'important', 'more important', 'most important'],
   ['famous', 'célèbre', 'more famous', 'most famous'], ['careful', 'prudent', 'more careful', 'most careful'],
+  ['rich', 'riche', 'richer', 'richest'], ['poor', 'pauvre', 'poorer', 'poorest'], ['clean', 'propre', 'cleaner', 'cleanest'], ['dark', 'sombre', 'darker', 'darkest'],
+  ['high', 'haut', 'higher', 'highest'], ['low', 'bas', 'lower', 'lowest'], ['warm', 'tiède, chaud', 'warmer', 'warmest'], ['kind', 'gentil', 'kinder', 'kindest'],
+  ['quiet', 'calme', 'quieter', 'quietest'], ['loud', 'bruyant', 'louder', 'loudest'], ['near', 'proche', 'nearer', 'nearest'], ['deep', 'profond', 'deeper', 'deepest'],
+  ['wide', 'large', 'wider', 'widest'], ['safe', 'sûr', 'safer', 'safest'], ['late', 'tard, en retard', 'later', 'latest'], ['fine', 'fin, beau', 'finer', 'finest'],
+  ['wet', 'mouillé', 'wetter', 'wettest'], ['sad', 'triste', 'sadder', 'saddest'], ['fit', 'en forme', 'fitter', 'fittest'],
+  ['red', 'rouge', 'redder', 'reddest'], ['dry', 'sec', 'drier', 'driest'], ['early', 'tôt', 'earlier', 'earliest'], ['angry', 'en colère', 'angrier', 'angriest'],
+  ['dirty', 'sale', 'dirtier', 'dirtiest'], ['lucky', 'chanceux', 'luckier', 'luckiest'], ['lazy', 'paresseux', 'lazier', 'laziest'], ['noisy', 'bruyant', 'noisier', 'noisiest'],
+  ['friendly', 'amical', 'friendlier', 'friendliest'], ['simple', 'simple', 'simpler', 'simplest'], ['clever', 'malin', 'cleverer', 'cleverest'],
+  ['modern', 'moderne', 'more modern', 'most modern'], ['popular', 'populaire', 'more popular', 'most popular'], ['useful', 'utile', 'more useful', 'most useful'],
+  ['exciting', 'passionnant', 'more exciting', 'most exciting'], ['delicious', 'délicieux', 'more delicious', 'most delicious'], ['patient', 'patient', 'more patient', 'most patient'],
+  ['polite', 'poli', 'more polite', 'most polite'], ['tired', 'fatigué', 'more tired', 'most tired'], ['boring', 'ennuyeux', 'more boring', 'most boring'],
+  ['crowded', 'bondé', 'more crowded', 'most crowded'], ['generous', 'généreux', 'more generous', 'most generous'], ['little', 'peu', 'less', 'least'],
 ];
 
 const VERBS = [
