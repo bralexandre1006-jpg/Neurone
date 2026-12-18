@@ -25,17 +25,19 @@ let recallScope = 'all';
 let recallNext = null;
 
 const scopeOf = (d) => (d ? d.group || d.id : 'all');
-function recallDoneToday(scope = 'all') {
+const RECALL_PASS = 70;
+function recallsToday(scope = 'all') {
   const k = S.today();
-  return (state.progress.recalls || []).some((x) => S.today(new Date(x.date)) === k && (scope === 'all' || x.scope === scope));
+  return (state.progress.recalls || []).filter((x) => S.today(new Date(x.date)) === k && (scope === 'all' || x.scope === scope));
 }
+function recallDoneToday(scope = 'all') { return recallsToday(scope).some((x) => (x.pct ?? 100) >= RECALL_PASS); }
 function needsRecall(d) {
   if (!d) return false;
   const sc = scopeOf(d);
   return !recallDoneToday(sc) && recallPool(sc).length > 0;
 }
 const RECALL_N = 10, SEEN_DAYS = 3;
-function buildRecall(scope) {
+function buildRecall(scope, train = false) {
   const pool = recallPool(scope);
   if (!pool.length) return false;
   const P = state.progress, miss = P.recallMiss || {}, seen = P.recallSeen || {};
@@ -43,7 +45,7 @@ function buildRecall(scope) {
   const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
   const picked = [], used = new Set();
   const take = (x) => { if (x && !used.has(x.qid)) { used.add(x.qid); picked.push(x); } };
-  shuffle(pool.filter((x) => miss[x.qid])).sort((a, b) => miss[b.qid] - miss[a.qid]).slice(0, 3).forEach(take);
+  shuffle(pool.filter((x) => miss[x.qid])).sort((a, b) => miss[b.qid] - miss[a.qid]).slice(0, train ? 5 : 3).forEach(take);
   const srcs = new Map();
   pool.forEach((x) => { if (!srcs.has(x.skey)) srcs.set(x.skey, { t: x.t, items: [] }); srcs.get(x.skey).items.push(x); });
   const list = [...srcs.values()].sort((a, b) => b.t - a.t);
@@ -59,15 +61,15 @@ function buildRecall(scope) {
     take(s.items.find((x) => !used.has(x.qid)));
     s.n++;
   }
-  recallSet = { id: Date.now(), scope, q: { passScore: 70, questions: shuffle(picked) } };
+  recallSet = { id: Date.now(), scope, train, q: { passScore: RECALL_PASS, questions: shuffle(picked) } };
   quizSession = null;
   return true;
 }
-function trackRecall(q, answers) {
+function trackRecall(q, answers, markSeen = true) {
   const P = state.progress, miss = (P.recallMiss ||= {}), seen = (P.recallSeen ||= {}), now = Date.now();
   q.questions.forEach((x, i) => {
     if (!x.qid || x.qid.startsWith('gen:')) return;
-    seen[x.qid] = now;
+    if (markSeen) seen[x.qid] = now;
     if (answerOk(x, answers[i])) { if (miss[x.qid] && --miss[x.qid] <= 0) delete miss[x.qid]; }
     else miss[x.qid] = (miss[x.qid] || 0) + 2;
   });
@@ -78,7 +80,7 @@ function trackRecall(q, answers) {
 function go(r) {
   if (r.name === 'domains' || r.name === 'overview' || r.name === 'progress' || r.name === 'exams') r = { name: 'home' };
   if (r.name === 'recall') recallSet = recallSet && r.keep ? recallSet : null;
-  const gd = (r.name === 'lesson' || (r.name === 'quiz' && r.mi !== 'recall')) ? S.getDomain(r.id) : null;
+  const gd = (r.name === 'lesson' || (r.name === 'quiz' && r.mi !== 'recall' && r.mi !== 'train')) ? S.getDomain(r.id) : null;
   if (gd && needsRecall(gd) && buildRecall(scopeOf(gd))) {
     recallNext = r;
     recallScope = scopeOf(gd);
@@ -152,6 +154,54 @@ function crumbs(items) {
 }
 
 /* ---------------- Views ---------------- */
+function englishCtx() {
+  if (route.name === 'quiz' && route.mi === 'recall') return recallSet?.scope === 'anglais';
+  const d = route.id ? S.getDomain(route.id) : null;
+  return !!d && (d.group === 'anglais' || d.lang === 'en') && (route.name === 'lesson' || route.name === 'quiz');
+}
+let enVoice = null;
+function pickVoice() {
+  const vs = window.speechSynthesis?.getVoices() || [];
+  enVoice = vs.find((v) => /^en[-_]GB/i.test(v.lang) && /natural|online/i.test(v.name)) || vs.find((v) => /^en[-_]GB/i.test(v.lang)) || vs.find((v) => /^en/i.test(v.lang)) || null;
+}
+if ('speechSynthesis' in window) { pickVoice(); speechSynthesis.addEventListener?.('voiceschanged', pickVoice); }
+function sayEn(t) {
+  if (!('speechSynthesis' in window) || !t) return;
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(t);
+  u.lang = enVoice?.lang || 'en-GB';
+  if (enVoice) u.voice = enVoice;
+  u.rate = 0.9;
+  speechSynthesis.speak(u);
+}
+function flashWord(node, a, b) {
+  if (!window.CSS?.highlights || typeof Highlight === 'undefined') return;
+  const r = new Range(); r.setStart(node, a); r.setEnd(node, b);
+  CSS.highlights.set('say', new Highlight(r));
+  clearTimeout(flashWord.t);
+  flashWord.t = setTimeout(() => CSS.highlights.delete('say'), 900);
+}
+document.addEventListener('click', (e) => {
+  if (!englishCtx() || e.button !== 0) return;
+  const host = e.target.closest('.prose, .q-text, .explain, .note-card');
+  if (!host || e.target.closest('a, button, input, textarea, select, .audio, audio')) return;
+  const sel = getSelection();
+  if (sel && !sel.isCollapsed) { const t = sel.toString().trim(); if (t && t.length < 400) sayEn(t); return; }
+  let node, off;
+  if (document.caretRangeFromPoint) { const r = document.caretRangeFromPoint(e.clientX, e.clientY); node = r?.startContainer; off = r?.startOffset; }
+  else if (document.caretPositionFromPoint) { const p = document.caretPositionFromPoint(e.clientX, e.clientY); node = p?.offsetNode; off = p?.offset; }
+  if (!node || node.nodeType !== 3) return;
+  const txt = node.textContent, W = /[A-Za-zÀ-ÿ'’-]/;
+  let a = off, b = off;
+  while (a > 0 && W.test(txt[a - 1])) a--;
+  while (b < txt.length && W.test(txt[b])) b++;
+  while (a < b && /['’-]/.test(txt[a])) a++;
+  while (b > a && /['’-]/.test(txt[b - 1])) b--;
+  if (b <= a || /[À-ÿœ]/.test(txt.slice(a, b))) return;
+  sayEn(txt.slice(a, b));
+  flashWord(node, a, b);
+});
+
 function render() {
   PL.resetCache();
   renderSidebar();
@@ -160,6 +210,7 @@ function render() {
   const html = fn();
   if (html === null) return;
   $('#view').innerHTML = `<div class="view-inner">${html}</div>`;
+  document.documentElement.classList.toggle('say-on', englishCtx());
   hydrateAudio($('#view'));
   requestAnimationFrame(onViewScroll);
   requestAnimationFrame(() => document.querySelectorAll('[data-w]').forEach((el) => (el.style.width = el.dataset.w + '%')));
@@ -385,6 +436,7 @@ function ring(pct, color, size = 72) {
 const TABS = [
   { id: 'parcours', label: 'Parcours', ico: 'book' },
   { id: 'suivi', label: 'Suivi', ico: 'chart' },
+  { id: 'entrainement', label: 'Entraînement', ico: 'refresh' },
   { id: 'oeuvres', label: 'Œuvres', ico: 'film' }
 ];
 const tabsFor = (d) => TABS.filter((t) => t.id !== 'oeuvres' || d.works?.length);
@@ -439,8 +491,26 @@ function domain() {
   </div>`;
 
   const tabs = `<div class="segmented" role="tablist">${tabsFor(d).map((t) => `<button class="${t.id === tab ? 'on' : ''}" data-go='${JSON.stringify({ name: 'domain', id: d.id, tab: t.id })}'>${t.label}</button>`).join('')}</div>`;
-  const body = { parcours: domainParcours, suivi: (x) => planCard(x) + `<div class="section-gap"></div>` + domainProgress(x), oeuvres: domainWorks }[tab](d);
+  const body = { parcours: domainParcours, suivi: (x) => planCard(x) + `<div class="section-gap"></div>` + domainProgress(x), entrainement: domainTrain, oeuvres: domainWorks }[tab](d);
   return head + switcher + resume + tabs + `<div class="tab-body">${body}</div>`;
+}
+
+function domainTrain(d) {
+  const pool = recallPool(scopeOf(d)), miss = state.progress.recallMiss || {};
+  const errs = pool.filter((x) => miss[x.qid]).sort((a, b) => miss[b.qid] - miss[a.qid]);
+  const lessons = new Set(pool.map((x) => x.src.title)).size;
+  const ans = (x) => (x.type === 'text' ? x.accept[0] : x.choices?.[x.answer]) || '';
+  return `<div class="card recall-hero" style="--c:${d.color}">
+    <div class="recall-ico">${icon('refresh')}</div>
+    <div style="flex:1;min-width:0">
+      <div class="resume-title" style="margin:0 0 4px">${pool.length ? `${Math.min(RECALL_N, pool.length)} questions au hasard` : 'Rien à réviser pour l\'instant'}</div>
+      <div class="muted">${pool.length ? `Tirées de ${plural(lessons, 'leçon')} et bilans déjà faits${errs.length ? `, tes erreurs fréquentes en priorité` : ''}. Sans effet sur ta progression` : 'Termine au moins une leçon avec exercice pour débloquer l\'entraînement'}</div>
+    </div>
+    <button class="btn btn-primary btn-lg" data-action="start-train" data-id="${d.id}" ${pool.length ? '' : 'disabled'}>S'entraîner${icon('right')}</button>
+  </div>
+  ${errs.length ? `<div class="section-title" style="margin-top:28px">Erreurs fréquentes</div><div class="card group">${errs.slice(0, 8).map((x) => `
+    <div class="group-row" style="cursor:default"><span class="gr-main"><span class="gr-title">${esc(String(x.q).replace(/_{3,}/g, '…'))}</span><span class="gr-sub">${esc(x.src.title)}${String(x.q).length < 24 && (x.section || x.ctx) ? ` · ${esc(x.section || x.ctx)}` : ''} · réponse : ${esc(ans(x))}</span></span>
+    <span class="pill ko">${miss[x.qid] >= 4 ? 'Souvent ratée' : 'Ratée'}</span></div>`).join('')}</div>` : ''}`;
 }
 
 function lockedPanel(d) {
@@ -597,7 +667,7 @@ function lesson() {
   <article class="reader">
     <div class="eyebrow">Module ${route.mi + 1} · ${esc(m.title)}</div>
     <h1 class="h1" style="font-size:28px">${esc(l.title)}</h1>
-    <div class="hero-meta" style="margin-bottom:26px">${l.kind ? `<span class="pill wait">${l.kind === 'film' ? 'Film' : 'Lecture'}</span>` : ''}<span class="pill">${icon('clock')}${fmtMin(l.minutes)}</span><span class="pill">Leçon ${route.li + 1}/${m.lessons.length}</span>${l.audio?.length ? `<span class="pill">${icon('headphones')}${plural(l.audio.length, 'audio')}</span>` : ''}${done ? `<span class="pill ok">${icon('check')}Terminée</span>` : ''}</div>
+    <div class="hero-meta" style="margin-bottom:26px">${l.kind ? `<span class="pill wait">${l.kind === 'film' ? 'Film' : 'Lecture'}</span>` : ''}<span class="pill">${icon('clock')}${fmtMin(l.minutes)}</span><span class="pill">Leçon ${route.li + 1}/${m.lessons.length}</span>${l.audio?.length ? `<span class="pill">${icon('headphones')}${plural(l.audio.length, 'audio')}</span>` : ''}${done ? `<span class="pill ok">${icon('check')}Terminée</span>` : ''}${englishCtx() ? `<span class="pill say-tip">${icon('headphones')}Clique un mot anglais pour l'entendre</span>` : ''}</div>
     ${l.audio?.length ? `<div class="audio-list">${l.audio.map(audioSlot).join('')}</div>` : ''}
     <div class="prose">${l.content || '<p class="dim">Contenu à venir.</p>'}</div>
     ${l.exercise ? exerciseCard(d, l) : ''}
@@ -639,6 +709,7 @@ const RECALL_D = { id: 'recall', name: 'Rappel', color: 'var(--accent)', modules
 
 function quizCtx() {
   if (route.gen) return practiceSet && practiceSet.id === route.gen ? { d: practiceSet.d, l: practiceSet.l, q: practiceSet.q, key: 'practice:' + practiceSet.id, title: `Entraînement : ${practiceSet.l.title}`, kind: 'practice' } : null;
+  if (route.mi === 'train') { const td = S.getDomain(route.id); return td && recallSet?.train ? { d: td, q: recallSet.q, key: 'train:' + recallSet.id, title: 'Entraînement', kind: 'train' } : null; }
   if (route.mi === 'recall') return recallSet ? { d: RECALL_D, q: recallSet.q, key: 'recall:' + recallSet.id, title: 'Rappel', kind: 'recall' } : null;
   const d = S.getDomain(route.id);
   if (d && route.mi === 'work') {
@@ -666,10 +737,10 @@ function answerOk(x, a) {
 function quiz() {
   const c = quizCtx();
   if (!c && route.gen) return (go({ name: 'lesson', id: route.id, mi: route.mi, li: route.li }), null);
-  if (!c) return (go(route.mi === 'recall' ? { name: 'recall' } : S.getDomain(route.id) ? { name: 'domain', id: route.id } : HOME), null);
+  if (!c) return (go(route.mi === 'recall' ? { name: 'recall' } : route.mi === 'train' && S.getDomain(route.id) ? { name: 'domain', id: route.id, tab: 'entrainement' } : S.getDomain(route.id) ? { name: 'domain', id: route.id } : HOME), null);
   const { d, q, key, title, kind } = c;
   if (!S.isUnlocked(d)) return (go({ name: 'domain', id: d.id }), null);
-  const back = kind === 'exercise' || kind === 'practice' ? { name: 'lesson', id: d.id, mi: route.mi, li: route.li } : kind === 'recall' ? { name: 'recall' } : kind === 'works' || kind === 'work' ? { name: 'domain', id: d.id, tab: 'oeuvres' } : { name: 'domain', id: d.id };
+  const back = kind === 'exercise' || kind === 'practice' ? { name: 'lesson', id: d.id, mi: route.mi, li: route.li } : kind === 'recall' ? { name: 'recall' } : kind === 'train' ? { name: 'domain', id: d.id, tab: 'entrainement' } : kind === 'works' || kind === 'work' ? { name: 'domain', id: d.id, tab: 'oeuvres' } : { name: 'domain', id: d.id };
   if (kind === 'recall') crumbs([{ label: 'Rappel', go: { name: 'recall' } }, { label: 'Questions' }]);
   else crumbs([{ label: 'Accueil', go: HOME }, { label: d.name, go: { name: 'domain', id: d.id } }, ...(kind === 'exercise' || kind === 'practice' ? [{ label: c.l.title, go: back }] : []), { label: kind === 'exercise' ? 'Exercice' : kind === 'practice' ? 'Entraînement' : title }]);
   if (!quizSession || quizSession.key !== key) {
@@ -679,19 +750,21 @@ function quiz() {
   }
   const qs = quizSession;
   const pass = S.passScore(q);
-  const okMsg = { exam: 'Domaine validé. Gloire au travailleur studieux, Camarade', quiz: 'Module validé, le suivant est débloqué', exercise: 'Leçon validée, elle est cochée automatiquement', recall: 'Bonne mémoire, Camarade', practice: 'Bien joué, Camarade. Encore une série ?', works: 'Tu connais tes classiques, Camarade', work: 'Œuvre maîtrisée, Camarade' }[kind];
+  const okMsg = { exam: 'Domaine validé. Gloire au travailleur studieux, Camarade', quiz: 'Module validé, le suivant est débloqué', exercise: 'Leçon validée, elle est cochée automatiquement', recall: 'Bonne mémoire, Camarade', practice: 'Bien joué, Camarade. Encore une série ?', train: 'Bien ancré, Camarade. Encore une série ?', works: 'Tu connais tes classiques, Camarade', work: 'Œuvre maîtrisée, Camarade' }[kind];
 
   const result = qs.submitted ? `
     <div class="card result ${qs.pct >= pass ? 'win' : 'lose'}">
       ${ring(qs.pct, qs.pct >= pass ? 'var(--green)' : 'var(--red)', 128)}
       <span class="pill ${qs.pct >= pass ? 'ok' : 'ko'}" style="margin-top:16px">${qs.pct >= pass ? 'Réussi' : 'Pas encore'}</span>
       <div class="muted">${qs.correct}/${q.questions.length} bonnes réponses · seuil ${pass} %</div>
-      <div class="muted" style="margin-top:6px">${qs.pct >= pass ? okMsg : 'Relis les corrections ci-dessous puis retente ta chance'}</div>
+      <div class="muted" style="margin-top:6px">${qs.pct >= pass ? okMsg : kind === 'recall' ? `Il faut au moins ${pass} % au rappel pour continuer le cours. Relis les corrections puis recommence` : 'Relis les corrections ci-dessous puis retente ta chance'}</div>
       <div class="flex" style="justify-content:center;margin-top:18px">
-        <button class="btn" data-action="retry-quiz">${icon('refresh')}${kind === 'recall' ? 'Nouveau rappel' : kind === 'practice' ? 'Nouvelle série' : 'Recommencer'}</button>
-        <button class="btn btn-primary" data-go='${JSON.stringify(kind === 'recall' && recallNext ? recallNext : back)}'>${kind === 'recall' && recallNext ? 'Continuer ma séance' : { exercise: 'Retour à la leçon', practice: 'Retour à la leçon', recall: 'Retour au rappel', works: 'Retour aux œuvres', work: 'Retour aux œuvres' }[kind] || 'Retour au domaine'}</button>
+        ${kind === 'recall' && qs.pct < pass
+          ? `<button class="btn" data-go='${JSON.stringify(HOME)}'>Plus tard</button><button class="btn btn-primary" data-action="retry-quiz">${icon('refresh')}Recommencer le rappel</button>`
+          : `<button class="btn" data-action="retry-quiz">${icon('refresh')}${kind === 'recall' ? 'Nouveau rappel' : kind === 'practice' || kind === 'train' ? 'Nouvelle série' : 'Recommencer'}</button>
+        <button class="btn btn-primary" data-go='${JSON.stringify(kind === 'recall' && recallNext ? recallNext : back)}'>${kind === 'recall' && recallNext ? 'Continuer ma séance' : { exercise: 'Retour à la leçon', practice: 'Retour à la leçon', train: 'Retour au cours', recall: 'Retour au rappel', works: 'Retour aux œuvres', work: 'Retour aux œuvres' }[kind] || 'Retour au domaine'}</button>`}
       </div>
-    </div>${kind === 'recall' ? recallReview(q, qs) : ''}` : '';
+    </div>${kind === 'recall' || kind === 'train' ? recallReview(q, qs) : ''}` : '';
   const hint = (t) => {
     const m = String(t).match(/consigne\s*[:\-–]?\s*(.+)/i);
     const v = (m ? m[1] : String(t).replace(/^\s*(\d+\)|[a-z]\))\s*/i, '')).trim();
@@ -703,16 +776,16 @@ function quiz() {
   const qpos = Math.min(qs.pos || 0, order.length - 1);
   const one = (i, pos) => {
     const x = q.questions[i];
-    const sec = kind !== 'recall' && x.section && x.section !== lastSection ? `<div class="q-section">${esc(x.section)}</div>` : '';
+    const sec = kind !== 'recall' && kind !== 'train' && x.section && x.section !== lastSection ? `<div class="q-section">${esc(x.section)}</div>` : '';
     if (x.section) lastSection = x.section;
     const say = x.audio ? audioSay(x.audio) : '';
-    const prompt = esc(x.q).replace(/_{3,}/g, '<span class="blank"></span>');
+    const prompt = promptHTML(x);
     let body;
     if (x.type === 'text') {
       const ok = qs.submitted && answerOk(x, qs.answers[i]);
       const chips = x.words?.length && !qs.submitted ? `<div class="words">${x.words.map((w) => `<button class="word" data-word="${esc(w)}" data-for="${i}">${esc(w)}</button>`).join('')}<button class="word clear" data-clear="${i}">Effacer</button></div>` : '';
-      body = chips + `<input class="answer ${qs.submitted ? (ok ? 'right' : 'wrong') : ''}" data-text="${i}" value="${esc(qs.answers[i] ?? '')}" placeholder="Ta réponse…" autocomplete="off" spellcheck="false" ${qs.submitted ? 'disabled' : ''}>
-        ${qs.submitted && !ok ? `<div class="explain">${icon('check', 'ok-ico')} ${x.accept.map(esc).join(' <span class="dim">ou</span> ')}</div>` : ''}`;
+      body = chips + `<input class="answer ${qs.submitted ? (ok ? 'right' : 'wrong') : ''}" data-text="${i}" value="${esc(qs.answers[i] ?? '')}" placeholder="${qs.submitted ? 'Pas de réponse' : 'Ta réponse…'}" autocomplete="off" spellcheck="false" ${qs.submitted ? 'disabled' : ''}>
+        ${qs.submitted && !ok ? `<div class="explain">${icon('check', 'ok-ico')} <b>${esc(x.accept[0])}</b></div>` : ''}`;
     } else {
       body = `<div class="choices ${qs.submitted ? 'locked' : ''}">
         ${(qs.orders?.[i] || x.choices.map((_, j) => j)).map((j) => {
@@ -725,7 +798,7 @@ function quiz() {
     }
     return `${sec}<div class="card q">
       ${x.src ? `<div class="q-src">${esc(x.src.domain)} · ${esc(x.src.title)}</div>` : ''}
-      ${kind === 'recall' && x.section ? `<div class="q-hint">${hint(x.section)}</div>` : ''}
+      ${(kind === 'recall' || kind === 'train') && (x.section || x.ctx) ? `<div class="q-hint">${x.section ? hint(x.section) : esc(x.ctx)}</div>` : ''}
       ${x.type === 'text' && !qs.submitted ? '<div class="q-kind">Réponse écrite</div>' : ''}
       <div class="q-title"><span class="n">${String(pos + 1).padStart(2, '0')}</span><span class="q-text">${prompt}</span>${say}</div>
       ${body}
@@ -737,27 +810,48 @@ function quiz() {
   const answered = qs.answers.filter((a) => a !== null && a !== '').length;
   const scopeName = (sc) => (sc === 'all' ? 'tous domaines' : (state.domains.find((x) => scopeOf(x) === sc)?.name || ''));
   const intro = kind === 'recall' && recallNext && !qs.submitted
-    ? `<div class="card gate">${icon('lock')}<span><b>Rappel ${esc(scopeName(recallSet?.scope))} du jour</b><small>Réponds puis clique « Valider mes réponses » pour continuer ta séance. Une seule fois par jour pour ce domaine</small></span></div>`
+    ? `<div class="card gate">${icon('lock')}<span><b>Rappel ${esc(scopeName(recallSet?.scope))} du jour</b><small>Il faut au moins ${RECALL_PASS} % pour continuer ta séance. Une seule fois par jour pour ce domaine</small></span></div>`
     : q.intro ? `<div class="note-card prose">${q.intro}</div>` : '';
   return `
   <div class="reader quiz-reader">
     <div class="eyebrow"><span style="color:${d.color}">●</span> ${esc(d.name)}</div>
     <h1 class="h1" style="font-size:28px">${esc(title)}</h1>
-    <div class="sub" style="margin-bottom:22px">${q.questions.length} questions · réussite à ${pass} %${kind !== 'recall' && kind !== 'practice' && S.bestScore(key) !== null ? ` · meilleur score ${S.bestScore(key)} %` : ''}</div>
+    <div class="sub" style="margin-bottom:22px">${q.questions.length} questions · réussite à ${pass} %${kind !== 'recall' && kind !== 'practice' && kind !== 'train' && S.bestScore(key) !== null ? ` · meilleur score ${S.bestScore(key)} %` : ''}</div>
     ${qs.submitted ? '' : `<div class="q-progress"><span class="qp-label">Question <b>${qpos + 1}</b> sur ${order.length}</span><span class="qp-count" id="answeredCount">${answered}/${q.questions.length} répondues</span></div>
       <div class="qp-bar"><i style="width:${Math.round(((qpos + 1) / order.length) * 100)}%"></i></div>`}
-    ${result}${qs.submitted || qpos === 0 ? intro : ''}${items}
+    ${result}${qs.submitted || qpos === 0 ? intro : q.intro ? `<details class="q-intro"${ctxText(q.intro).length < 220 ? ' open' : ''}><summary>${icon('info')}Consigne de l'exercice</summary><div class="prose">${q.intro}</div></details>` : ''}${items}
     ${qs.submitted ? '' : `<div class="qnav">
       <button class="btn btn-ghost" data-action="q-prev" ${qpos === 0 ? 'disabled' : ''}>${icon('left')}Précédente</button>
       <div class="qdots">${order.length <= 40 ? order.map((i, p) => `<button class="qdot ${p === qpos ? 'cur' : ''} ${qs.answers[i] !== null && qs.answers[i] !== '' ? 'on' : ''}" data-action="q-jump" data-p="${p}" title="Question ${p + 1}"></button>`).join('') : ''}</div>
       ${qpos < order.length - 1
         ? `<button class="btn btn-primary" data-action="q-next">Suivante${icon('right')}</button>`
-        : `<button class="btn btn-primary" data-action="submit-quiz" ${answered === q.questions.length ? '' : 'disabled'} title="${answered === q.questions.length ? '' : 'Réponds à toutes les questions'}">${icon('check')}Valider</button>`}
+        : `<button class="btn btn-primary" data-action="submit-quiz" title="Les questions sans réponse comptent comme fausses">${icon('check')}Valider</button>`}
     </div>`}
   </div>`;
 }
 
 function domainLabel(d) { return d.group ? `${d.name} · ${d.level}` : d.name; }
+
+function ctxText(h) {
+  if (!h) return '';
+  const el = document.createElement('div');
+  el.innerHTML = h;
+  const t = el.textContent.replace(/\s+/g, ' ').trim();
+  return t.length > 200 ? t.slice(0, 197).replace(/\s\S*$/, '') + '…' : t;
+}
+function promptHTML(x) {
+  const blank = '<span class="blank"></span>';
+  const m = x.type === 'text' && String(x.q).match(/^(.*?[^\s_])\s*_{3,}\s*\.?\s*$/);
+  if (m) {
+    const head = m[1].trim(), words = head.replace(/[.,;:!?)]+$/, '').replace(/^(\d+\.|[a-z]\)|-)\s*/i, '').split(/\s+/).filter(Boolean);
+    const last = (words[words.length - 1] || '').toLowerCase().replace(/^-/, '');
+    const stop = /^(is|are|am|was|were|be|a|an|the|to|of|in|on|at|for|and|or|it|it's|i|you|he|she|we|they|his|her|my|your|their|very|ever|have|right|'ll|i'll)$/;
+    const re = new RegExp(`(^|[^a-z])${last.replace(/[^a-z'’]/g, '')}([^a-z]|$)`, 'i');
+    const transform = words.length === 1 || /[.?!)»]$/.test(head) || x.accept?.some((a) => re.test(a));
+    if (last && !stop.test(last) && /[a-z]/.test(last) && transform) return `${esc(head)} <span class="q-arrow">→</span> ${blank}`;
+  }
+  return esc(x.q).replace(/_{3,}/g, blank);
+}
 
 function recallPool(scope) {
   const out = [];
@@ -769,7 +863,9 @@ function recallPool(scope) {
         if (!S.isLessonDone(d, l)) return;
         const t = +state.progress.lessons[S.lessonKey(d, l)] || 0, skey = `${d.id}/${l.id}`;
         const src = { domain: domainLabel(d), title: l.title, go: { name: 'lesson', id: d.id, mi, li } };
-        l.exercise?.questions.forEach((x, i) => out.push({ ...x, qid: `${skey}#${i}`, skey, t, src }));
+        const g0 = G.generatorFor(d, l);
+        const ctx = ctxText(l.exercise?.intro) || (g0 ? G.generate(g0, 1)[0]?.section : '') || `Exercice de la leçon « ${l.title} »`;
+        l.exercise?.questions.forEach((x, i) => out.push({ ...x, ctx, qid: `${skey}#${i}`, skey, t, src }));
         const g = G.generatorFor(d, l);
         if (g) G.generate(g, 3).forEach((x, i) => out.push({ ...x, qid: `gen:${skey}#${i}`, skey, t, src }));
       });
@@ -778,7 +874,7 @@ function recallPool(scope) {
         const qk = S.quizKey(d, m), t = Math.max(...(state.progress.attempts[qk] || []).map((a) => a.date || 0), 0);
         m.quiz.questions.forEach((x, i) => {
           if (x.section) sec = x.section;
-          out.push({ ...x, section: x.section || sec, qid: `${qk}#${i}`, skey: qk, t, src: { domain: domainLabel(d), title: m.quiz.title || m.title, go: { name: 'domain', id: d.id } } });
+          out.push({ ...x, section: x.section || sec, ctx: ctxText(m.quiz.intro), qid: `${qk}#${i}`, skey: qk, t, src: { domain: domainLabel(d), title: m.quiz.title || m.title, go: { name: 'domain', id: d.id } } });
         });
       }
     });
@@ -808,17 +904,17 @@ function recall() {
   const pool = recallPool(recallScope);
   const lessons = new Set(pool.map((x) => x.src.title)).size;
   const hist = (state.progress.recalls || []).slice(-6).reverse();
-  const done = recallDoneToday(recallScope);
+  const done = recallDoneToday(recallScope), tried = recallsToday(recallScope).length > 0;
   const sd = scopes.find((x) => x.id === recallScope)?.d;
   const scopeLabel = (sc) => scopes.find((x) => x.id === sc)?.label || '';
   return `
   <div class="page-head"><div><h1 class="h1">Rappel</h1>
-    <div class="sub">Dix questions tirées de ce que tu as déjà vu. Les erreurs reviennent en priorité</div></div></div>
+    <div class="sub">Dix questions tirées de ce que tu as déjà vu. Les erreurs reviennent en priorité. Il faut ${RECALL_PASS} % pour continuer le cours</div></div></div>
   ${scopes.length > 1 ? `<div class="segmented" style="margin-bottom:18px">${scopes.map((x) => `<button class="${x.id === recallScope ? 'on' : ''}" data-action="recall-scope" data-scope="${esc(x.id)}">${esc(x.label)}${recallDoneToday(x.id) ? ' ✓' : ''}</button>`).join('')}</div>` : ''}
   <div class="card recall-hero" style="--c:${sd?.color || 'var(--accent)'}">
     <div class="recall-ico">${icon('brain')}</div>
     <div style="flex:1;min-width:0">
-      <div class="flex" style="gap:10px;margin-bottom:6px"><span class="pill ${done ? 'ok' : 'wait'}">${done ? 'Fait aujourd\'hui' : 'À faire aujourd\'hui'}</span></div>
+      <div class="flex" style="gap:10px;margin-bottom:6px"><span class="pill ${done ? 'ok' : tried ? 'ko' : 'wait'}">${done ? 'Réussi aujourd\'hui' : tried ? `À refaire · ${RECALL_PASS} % requis` : 'À faire aujourd\'hui'}</span></div>
       <div class="resume-title" style="margin:0 0 4px">${pool.length ? `${Math.min(10, pool.length)} questions prêtes` : 'Rien à réviser pour l\'instant'}</div>
       <div class="muted">${pool.length ? `Tirées parmi ${pool.length} questions de ${plural(lessons, 'leçon')} et bilans déjà faits` : 'Termine au moins une leçon avec exercice pour débloquer le rappel'}</div>
     </div>
@@ -916,7 +1012,7 @@ function settings() {
         <span class="gr-main"><span class="gr-title">Tout réinitialiser</span><span class="gr-sub">Efface la progression et les domaines, puis réinstalle le cours d'anglais</span></span>
       </button>
     </div>
-    <div class="dim mono" style="font-size:11.5px;padding:16px 4px">Neurone v0.13.0</div>
+    <div class="dim mono" style="font-size:11.5px;padding:16px 4px">Neurone v0.14.0</div>
   </div>`;
 }
 
@@ -1222,6 +1318,10 @@ const actions = {
     qs.correct = c.q.questions.filter((x, i) => answerOk(x, qs.answers[i])).length;
     if (c.kind === 'practice') {
       qs.pct = Math.round((qs.correct / c.q.questions.length) * 100);
+    } else if (c.kind === 'train') {
+      qs.pct = Math.round((qs.correct / c.q.questions.length) * 100);
+      trackRecall(c.q, qs.answers, false);
+      S.save();
     } else if (c.kind === 'recall') {
       qs.pct = Math.round((qs.correct / c.q.questions.length) * 100);
       (state.progress.recalls ||= []).push({ date: Date.now(), pct: qs.pct, n: c.q.questions.length, scope: recallSet?.scope || 'all' });
@@ -1229,6 +1329,8 @@ const actions = {
       S.save();
     } else {
       qs.pct = S.recordAttempt(qs.key, c.d.id, qs.correct, c.q.questions.length);
+      const base = c.kind === 'exercise' ? `${c.d.id}/${c.l.id}` : c.kind === 'quiz' ? qs.key : null;
+      if (base) { trackRecall({ questions: c.q.questions.map((x, i) => ({ ...x, qid: `${base}#${i}` })) }, qs.answers, false); S.save(); }
     }
     if (c.kind === 'exercise' && qs.pct >= S.passScore(c.q) && !S.isLessonDone(c.d, c.l)) S.setLessonDone(c.d, c.l, true);
     qs.submitted = true;
@@ -1238,7 +1340,7 @@ const actions = {
   'q-next': () => qStep((quizSession.pos || 0) + 1),
   'q-prev': () => qStep((quizSession.pos || 0) - 1),
   'q-jump': (el) => qStep(+el.dataset.p),
-  'retry-quiz': () => { if (route.gen) return actions['start-practice'](); if (route.mi === 'recall') return actions['start-recall'](); quizSession = null; render(); $('#view').scrollTop = 0; },
+  'retry-quiz': () => { if (route.gen) return actions['start-practice'](); if (route.mi === 'train') return actions['start-train']({ dataset: { id: route.id } }); if (route.mi === 'recall') return actions['start-recall'](); quizSession = null; render(); $('#view').scrollTop = 0; },
   'start-practice': () => {
     const d = S.getDomain(route.id), l = d?.modules[route.mi]?.lessons[route.li], t = G.generatorFor(d, l);
     if (!t) return;
@@ -1250,6 +1352,12 @@ const actions = {
   'start-recall': () => {
     if (!buildRecall(recallScope)) return toast('Termine au moins une leçon pour lancer un rappel', false);
     go({ name: 'quiz', mi: 'recall' });
+  },
+  'start-train': (el) => {
+    const d = S.getDomain(el.dataset.id || route.id);
+    if (!d || !buildRecall(scopeOf(d), true)) return toast('Termine au moins une leçon pour t\'entraîner', false);
+    quizSession = null;
+    go({ name: 'quiz', mi: 'train', id: d.id });
   },
   'recall-scope': (el) => { recallScope = el.dataset.scope; render(); },
   'toggle-work': (el) => {
@@ -1329,8 +1437,6 @@ document.addEventListener('input', (e) => {
   if (cnt) cnt.textContent = `${n}/${quizSession.answers.length} répondues`;
   const dot = $('.qdot.cur');
   if (dot) dot.classList.toggle('on', t.value.trim() !== '');
-  const btn = $('[data-action="submit-quiz"]');
-  if (btn) btn.disabled = n !== quizSession.answers.length;
 });
 document.addEventListener('keydown', (e) => {
   const t = e.target.closest?.('[data-text]');
