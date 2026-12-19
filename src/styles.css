@@ -1432,3 +1432,6 @@ h2, h3, .card-title, .module-title, .q-title, .dcard-name, .result b { font-weig
 .prose, .reader, .lesson-body { overflow-wrap: anywhere; }
 .prose img, .prose table, .prose pre { max-width: 100%; }
 .prose table { display: block; overflow-x: auto; }
+
+.force-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.force-row .btn { flex: none; }

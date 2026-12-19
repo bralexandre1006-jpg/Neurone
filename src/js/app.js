@@ -787,6 +787,7 @@ function quizCtx() {
   return m.quiz ? { d, m, q: m.quiz, key: S.quizKey(d, m), title: m.quiz.title ? `${m.quiz.title} : ${m.title}` : `Test : ${m.title}`, kind: 'quiz' } : null;
 }
 
+const isOk = (qs, x, i) => !!qs.forced?.[i] || answerOk(x, qs.answers[i]);
 function answerOk(x, a) {
   if (a === null || a === undefined) return false;
   if (x.type === 'text') return S.matchText(a, x.accept, x.strict, !x.noContract);
@@ -841,10 +842,11 @@ function quiz() {
     const prompt = x.dictate ? `Écris la phrase que tu entends <button class="btn btn-sm dict-play" data-action="say-dict" data-t="${esc(x.dictate)}">${icon('volume')}Écouter</button>` : promptHTML(x);
     let body;
     if (x.type === 'text') {
-      const ok = qs.submitted && answerOk(x, qs.answers[i]);
+      const ok = qs.submitted && isOk(qs, x, i);
       const chips = x.words?.length && !qs.submitted ? `<div class="words">${x.words.map((w) => `<button class="word" data-word="${esc(w)}" data-for="${i}">${esc(w)}</button>`).join('')}<button class="word clear" data-clear="${i}">Effacer</button></div>` : '';
       body = chips + `<input class="answer ${qs.submitted ? (ok ? 'right' : 'wrong') : ''}" data-text="${i}" value="${esc(qs.answers[i] ?? '')}" placeholder="${qs.submitted ? 'Pas de réponse' : 'Ta réponse…'}" autocomplete="off" spellcheck="false" ${qs.submitted ? 'disabled' : ''}>
-        ${qs.submitted && !ok ? `<div class="explain">${icon('check', 'ok-ico')} <b>${esc(x.accept[0])}</b></div>` : ''}`;
+        ${qs.submitted && !ok ? `<div class="explain force-row"><span>${icon('check', 'ok-ico')} <b>${esc(x.accept[0])}</b></span>${qs.answers[i]?.trim() ? `<button class="btn btn-sm" data-action="force-ok" data-i="${i}" title="Compter cette réponse comme juste">J'avais juste</button>` : ''}</div>` : ''}
+        ${qs.submitted && qs.forced?.[i] ? `<div class="explain">${icon('check', 'ok-ico')} Validée à la main · réponse attendue : <b>${esc(x.accept[0])}</b></div>` : ''}`;
     } else {
       body = `<div class="choices ${qs.submitted ? 'locked' : ''}">
         ${(qs.orders?.[i] || x.choices.map((_, j) => j)).map((j) => {
@@ -943,7 +945,7 @@ function recallPool(scope) {
 }
 
 function recallReview(q, qs) {
-  const wrong = q.questions.map((x, i) => ({ x, ok: answerOk(x, qs.answers[i]) })).filter((r) => !r.ok);
+  const wrong = q.questions.map((x, i) => ({ x, ok: isOk(qs, x, i) })).filter((r) => !r.ok);
   if (!wrong.length) return `<div class="card note-card" style="margin-bottom:16px">Aucune erreur : tout est bien ancré, Camarade</div>`;
   const seen = new Set();
   const rows = wrong.filter((r) => { const k = r.x.src.title; if (seen.has(k)) return false; seen.add(k); return true; });
@@ -1078,7 +1080,7 @@ function settings() {
         <span class="gr-main"><span class="gr-title">Tout réinitialiser</span><span class="gr-sub">Efface la progression et les domaines, puis réinstalle le cours d'anglais</span></span>
       </button>
     </div>
-    <div class="dim mono" style="font-size:11.5px;padding:16px 4px">Neurone v0.15.0</div>
+    <div class="dim mono" style="font-size:11.5px;padding:16px 4px">Neurone v0.15.1</div>
   </div>`;
 }
 
@@ -1402,6 +1404,26 @@ const actions = {
     qs.submitted = true;
     render();
     $('#view').scrollTo({ top: 0, behavior: 'smooth' });
+  },
+  'force-ok': (el) => {
+    const c = quizCtx(), qs = quizSession, i = +el.dataset.i;
+    if (!c || !qs?.submitted || (qs.forced ||= {})[i] || isOk(qs, c.q.questions[i], i)) return;
+    qs.forced[i] = true;
+    const n = c.q.questions.length;
+    qs.correct = c.q.questions.filter((x, j) => isOk(qs, x, j)).length;
+    qs.pct = Math.round((qs.correct / n) * 100);
+    const P = state.progress, miss = P.recallMiss || {};
+    const x = c.q.questions[i];
+    const qid = x.qid || (c.kind === 'exercise' ? `${c.d.id}/${c.l.id}#${i}` : c.kind === 'quiz' ? `${qs.key}#${i}` : null);
+    if (qid && miss[qid] && (miss[qid] -= 2) <= 0) delete miss[qid];
+    if (c.kind === 'recall') { const r = P.recalls?.at(-1); if (r) r.pct = qs.pct; }
+    else if (!['practice', 'train'].includes(c.kind)) { const a = P.attempts[qs.key]?.at(-1); if (a) Object.assign(a, { pct: qs.pct, correct: qs.correct }); }
+    if (c.kind === 'exercise' && qs.pct >= S.passScore(c.q) && !S.isLessonDone(c.d, c.l)) S.setLessonDone(c.d, c.l, true);
+    S.save();
+    const y = $('#view').scrollTop;
+    render();
+    $('#view').scrollTop = y;
+    toast('Réponse comptée comme juste');
   },
   'q-next': () => qStep((quizSession.pos || 0) + 1),
   'q-prev': () => qStep((quizSession.pos || 0) - 1),

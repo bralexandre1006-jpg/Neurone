@@ -113,8 +113,22 @@ function lev(a, b) {
   }
   return p[b.length];
 }
-export function matchText(answer, accept, strict = false, contractions = true) {
+const SEP = /\s*(?:[,;/&+]|\band\b|\bet\b|\bor\b|\bou\b)\s*/;
+const items = (t) => norm(t).replace(/[.!?]+$/, '').split(SEP).map((x) => x.trim()).filter(Boolean);
+function anyOrder(answer, a, strict, contractions) {
+  const want = items(a);
+  if (want.length < 2 || want.some((w) => w.split(' ').length > (strict ? 2 : 4))) return false;
+  const got = items(answer);
+  if (got.length !== want.length) return false;
+  const left = [...want];
+  return got.every((g) => {
+    const k = left.findIndex((w) => matchText(g, [w], strict, contractions, false));
+    return k >= 0 && left.splice(k, 1);
+  });
+}
+export function matchText(answer, accept, strict = false, contractions = true, order = true) {
   if (accept.some((a) => norm(a) === norm(answer))) return true;
+  if (order && accept.some((a) => anyOrder(answer, a, strict, contractions))) return true;
   if (strict) {
     if (!contractions || !norm(answer)) return false;
     const x = expand(norm(answer).replace(/[.!?]+$/, ''));
