@@ -4,6 +4,7 @@ import { initWindow } from './window.js';
 import { audioSlot, audioSay, hydrateAudio, stopAudio } from './audio.js';
 import * as PL from './plan.js';
 import * as G from './gen.js';
+import { whyWrong } from './why.js';
 
 const { state } = S;
 const $ = (s, r = document) => r.querySelector(s);
@@ -834,6 +835,13 @@ function quiz() {
   let lastSection = null;
   const order = qs.qorder || [...q.questions.keys()];
   const qpos = Math.min(qs.pos || 0, order.length - 1);
+  const en = d.group === 'anglais';
+  const whyBtn = (i) => `<button class="btn btn-sm why-btn" data-action="why" data-i="${i}" aria-expanded="false" title="Comprendre mon erreur">${icon('info')}Pourquoi ?</button>`;
+  const whyPanel = (i) => {
+    const x = q.questions[i];
+    const lines = whyWrong(x, qs.answers[i], { en: en || !!x.strict, all: q.questions });
+    return `<div class="why" id="why-${i}" hidden>${lines.map((t) => `<p>${esc(t).replace(/« ([^»]+) »/g, '« <b>$1</b> »')}</p>`).join('')}</div>`;
+  };
   const one = (i, pos) => {
     const x = q.questions[i];
     const sec = kind !== 'recall' && kind !== 'train' && x.section && x.section !== lastSection ? `<div class="q-section">${esc(x.section)}</div>` : '';
@@ -845,7 +853,7 @@ function quiz() {
       const ok = qs.submitted && isOk(qs, x, i);
       const chips = x.words?.length && !qs.submitted ? `<div class="words">${x.words.map((w) => `<button class="word" data-word="${esc(w)}" data-for="${i}">${esc(w)}</button>`).join('')}<button class="word clear" data-clear="${i}">Effacer</button></div>` : '';
       body = chips + `<input class="answer ${qs.submitted ? (ok ? 'right' : 'wrong') : ''}" data-text="${i}" value="${esc(qs.answers[i] ?? '')}" placeholder="${qs.submitted ? 'Pas de réponse' : 'Ta réponse…'}" autocomplete="off" spellcheck="false" ${qs.submitted ? 'disabled' : ''}>
-        ${qs.submitted && !ok ? `<div class="explain force-row"><span>${icon('check', 'ok-ico')} <b>${esc(x.accept[0])}</b></span>${qs.answers[i]?.trim() ? `<button class="btn btn-sm" data-action="force-ok" data-i="${i}" title="Compter cette réponse comme juste">J'avais juste</button>` : ''}</div>` : ''}
+        ${qs.submitted && !ok ? `<div class="explain force-row"><span>${icon('check', 'ok-ico')} <b>${esc(x.accept[0])}</b></span><span class="flex">${whyBtn(i)}${qs.answers[i]?.trim() ? `<button class="btn btn-sm" data-action="force-ok" data-i="${i}" title="Compter cette réponse comme juste">J'avais juste</button>` : ''}</span></div>${whyPanel(i)}` : ''}
         ${qs.submitted && qs.forced?.[i] ? `<div class="explain">${icon('check', 'ok-ico')} Validée à la main · réponse attendue : <b>${esc(x.accept[0])}</b></div>` : ''}`;
     } else {
       body = `<div class="choices ${qs.submitted ? 'locked' : ''}">
@@ -855,7 +863,7 @@ function quiz() {
           if (qs.submitted) cls = j === x.answer ? 'right' : qs.answers[i] === j ? 'wrong' : '';
           return `<button class="choice ${cls}" data-choice="${i}:${j}"><span class="radio"></span>${esc(ch)}</button>`;
         }).join('')}
-      </div>`;
+      </div>${qs.submitted && !isOk(qs, x, i) ? `<div class="explain force-row">${whyBtn(i)}</div>${whyPanel(i)}` : ''}`;
     }
     return `${sec}<div class="card q">
       ${x.src ? `<div class="q-src">${esc(x.src.domain)} · ${esc(x.src.title)}</div>` : ''}
@@ -863,7 +871,7 @@ function quiz() {
       ${x.type === 'text' && !qs.submitted ? '<div class="q-kind">Réponse écrite</div>' : ''}
       <div class="q-title"><span class="n">${String(pos + 1).padStart(2, '0')}</span><span class="q-text">${prompt}</span>${say}</div>
       ${body}
-      ${qs.submitted && x.explain ? `<div class="explain">${icon('info', 'dim')} ${esc(x.explain)}</div>` : ''}
+      ${qs.submitted && x.explain && isOk(qs, x, i) ? `<div class="explain">${icon('info', 'dim')} ${esc(x.explain)}</div>` : ''}
     </div>`;
   };
   const items = qs.submitted ? `<div class="section-title" style="margin-top:28px">Correction</div>${order.map(one).join('')}` : `<div class="q-step" data-step="${qpos}">${one(order[qpos], qpos)}</div>`;
@@ -1080,7 +1088,7 @@ function settings() {
         <span class="gr-main"><span class="gr-title">Tout réinitialiser</span><span class="gr-sub">Efface la progression et les domaines, puis réinstalle le cours d'anglais</span></span>
       </button>
     </div>
-    <div class="dim mono" style="font-size:11.5px;padding:16px 4px">Neurone v0.15.1</div>
+    <div class="dim mono" style="font-size:11.5px;padding:16px 4px">Neurone v0.16.0</div>
   </div>`;
 }
 
@@ -1404,6 +1412,12 @@ const actions = {
     qs.submitted = true;
     render();
     $('#view').scrollTo({ top: 0, behavior: 'smooth' });
+  },
+  why: (el) => {
+    const p = document.getElementById('why-' + el.dataset.i);
+    if (!p) return;
+    p.hidden = !p.hidden;
+    el.setAttribute('aria-expanded', !p.hidden);
   },
   'force-ok': (el) => {
     const c = quizCtx(), qs = quizSession, i = +el.dataset.i;
