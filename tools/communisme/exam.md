@@ -74,9 +74,6 @@
 - Un village où chaque paysan garde sa terre mais vend en coopérative
 - Un village où la terre est gérée par un comité du parti communiste
 = Dans une collectivité d'Aragon, la terre est mise en commun et les décisions sont prises en assemblée.
-?t Quel écrivain anglais raconte la Barcelone révolutionnaire dans Hommage à la Catalogne ?
-+ George Orwell
-+ Orwell
 ? Comment sont désignés la plupart des magistrats athéniens ?
 + Par tirage au sort, pour un an
 - Par élection, pour deux ans

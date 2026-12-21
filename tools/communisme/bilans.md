@@ -253,9 +253,6 @@
 - Demander l'aide de la France et du Royaume-Uni, ou compter seulement sur l'URSS
 - Défendre d'abord Madrid, ou concentrer toutes les forces sur le front d'Aragon
 = Communistes et gouvernement veulent d'abord gagner la guerre ; anarchistes et POUM, faire la révolution pour la gagner.
-?t Quel écrivain anglais raconte la Barcelone de décembre 1936 où « la classe ouvrière était en selle » ?
-+ George Orwell
-+ Orwell
 ? Que discute l'assemblée de village de Land and Freedom ?
 + Collectiviser toutes les terres ou laisser les petits paysans garder les leurs
 - Rejoindre les milices du POUM ou celles de la CNT pour défendre le village
