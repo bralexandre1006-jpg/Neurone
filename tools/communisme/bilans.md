@@ -44,11 +44,11 @@
 + Le Capital
 + Capital
 ? Quelle combinaison correspond à ton communisme rotatif face au débat Marx-Bakounine ?
-+ Garder une coordination nationale, mais empêcher qu'elle devienne une caste par la rotation
-- Supprimer toute coordination nationale et laisser chaque commune totalement isolée
++ Abolir les frontières et garder une coordination mondiale, sans caste grâce à la rotation
+- Supprimer toute coordination et laisser chaque commune totalement isolée du monde
 - Conquérir l'État central et le confier durablement aux militants les plus formés
 - Garder l'État bourgeois mais y faire élire des représentants ouvriers à vie
-= Le modèle garde une coordination nationale, mais la rotation l'empêche de devenir une caste.
+= Le modèle abolit les frontières et garde une coordination mondiale, que la rotation empêche de devenir une caste.
 # m2
 ?t Quel jour Napoléon III est-il fait prisonnier ?
 + 2 septembre 1870
@@ -362,11 +362,11 @@
 - L'interdiction légale des assemblées par les gouvernements nationaux
 = Quand ce sont toujours les mêmes qui participent, ils s'épuisent : c'est la fatigue militante.
 ? En quoi ton modèle va-t-il plus loin que Bookchin ?
-+ Il rend la rotation obligatoire pour toute la population jusqu'au niveau national
-- Il supprime les assemblées locales au profit d'un conseil national tiré au sort
++ Il rend la rotation obligatoire pour toute la population jusqu'au niveau mondial
+- Il supprime les assemblées locales au profit d'un conseil mondial tiré au sort
 - Il refuse toute confédération entre communes pour garder leur pleine autonomie
 - Il confie l'administration des communes à des experts élus pour de longs mandats
-= Bookchin s'appuie sur des volontaires ; le modèle rend la rotation obligatoire pour tous, jusqu'au national.
+= Bookchin s'appuie sur des volontaires ; le modèle rend la rotation obligatoire pour tous, jusqu'au mondial.
 # m8
 ?t Quel accord entre en vigueur le jour du soulèvement zapatiste ?
 + L'ALENA
@@ -614,11 +614,11 @@
 - Les échecs prouvent que la propriété collective ne marche qu'à petite échelle
 = Alphabétisation, santé, égalité : des réussites sociales réelles, mais un échec dû à la concentration du pouvoir.
 ? Quelle combinaison est propre à ton modèle et absente de toutes ses sources ?
-+ Rotation de toute la population jusqu'au national, préparée par l'école
++ Rotation de toute la population jusqu'au mondial, préparée par l'école
 - Assemblées locales souveraines et tirage au sort des délégués communaux
 - Propriété collective des moyens de production et planification de l'essentiel
 - Justice réparatrice et subsidiarité, avec contre-expertise des spécialistes
-= Aucune source ne combine rotation de toute la population, jusqu'au national, et préparation dès l'école.
+= Aucune source ne combine rotation de toute la population, jusqu'au mondial, et préparation dès l'école.
 ? Quelle source répond le mieux à « les gens ordinaires ne sont pas compétents » ?
 + Les assemblées citoyennes d'Irlande, les jurés d'assises, les conseils zapatistes
 - Les stratèges élus d'Athènes, le Sénat romain et les consuls de la République
