@@ -48,5 +48,29 @@
   "description": "De Marx au communisme rotatif : la Commune de Paris, l'URSS, la Chine, les expériences libertaires, Athènes, Bookchin, les zapatistes, la démocratie délibérative et la planification.",
   "lessons": 58,
   "modules": 12
+ },
+ {
+  "id": "islam-bases",
+  "file": "courses/islam-bases.json",
+  "name": "Islam : les bases",
+  "level": "Nouveau converti",
+  "icon": "islam",
+  "color": "#2f9e6e",
+  "minutes": 15,
+  "description": "Ce qu'un nouveau converti doit apprendre en premier : la shahada, les piliers de la foi et de l'islam, les ablutions, la prière pas à pas, les sourates de base, le ramadan, la zakat et le halal.",
+  "lessons": 28,
+  "modules": 7
+ },
+ {
+  "id": "islam",
+  "file": "courses/islam.json",
+  "name": "Islam : bienfaits",
+  "level": "Approfondi",
+  "icon": "islam",
+  "color": "#2f9e6e",
+  "minutes": 15,
+  "description": "Les bienfaits de l'islam : paix intérieure, prière, solidarité de la zakat, justice économique, santé, famille, fraternité, savoir, écologie et luttes de libération, avec des ponts vers le communisme.",
+  "lessons": 56,
+  "modules": 14
  }
 ]

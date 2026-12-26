@@ -1,0 +1,10 @@
+{
+  "id": "islam-bases",
+  "name": "Islam : les bases",
+  "level": "Nouveau converti",
+  "icon": "islam",
+  "color": "#2f9e6e",
+  "durationWeeks": 7,
+  "description": "Ce qu'un nouveau converti doit apprendre en premier : la shahada, les piliers de la foi et de l'islam, les ablutions, la prière pas à pas, les sourates de base, le ramadan, la zakat et le halal.",
+  "goal": "Savoir faire seul ses ablutions et ses cinq prières, connaître les obligations de base et vivre sa foi au quotidien."
+}

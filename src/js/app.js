@@ -1088,7 +1088,7 @@ function settings() {
         <span class="gr-main"><span class="gr-title">Tout réinitialiser</span><span class="gr-sub">Efface la progression et les domaines, puis réinstalle le cours d'anglais</span></span>
       </button>
     </div>
-    <div class="dim mono" style="font-size:11.5px;padding:16px 4px">Neurone v0.16.2</div>
+    <div class="dim mono" style="font-size:11.5px;padding:16px 4px">Neurone v0.17.0</div>
   </div>`;
 }
 
@@ -1666,7 +1666,7 @@ async function syncGroups() {
   }
 }
 
-const AUTO_INSTALL = ['communisme'];
+const AUTO_INSTALL = ['communisme', 'islam-bases', 'islam'];
 async function autoInstall() {
   state.autoInstalled ||= [];
   for (const id of AUTO_INSTALL) {
@@ -1674,7 +1674,7 @@ async function autoInstall() {
     const entry = catalog.find((c) => c.id === id);
     if (!entry) continue;
     try {
-      if (!state.domains.some((d) => d.courseId === id)) await addCourse(entry, PL.DEFAULT_SCHEDULE);
+      if (!state.domains.some((d) => d.courseId === id)) await addCourse(entry, entry.minutes ? { ...PL.DEFAULT_SCHEDULE, minutes: entry.minutes } : PL.DEFAULT_SCHEDULE);
       state.autoInstalled.push(id);
       S.save();
     } catch (e) { console.error(e); }

@@ -9,10 +9,14 @@ Format :
   ? Question QCM          + bonne réponse   - mauvaise réponse   = explication
   ?t Question écrite      + réponse acceptée (une par ligne)     = explication
 """
-import os, re, json, html, glob
+import os, re, sys, json, html, glob
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-OUT = os.path.join(HERE, '..', '..', 'src', 'courses', 'communisme.json')
+# python3 tools/communisme/build.py [dossier]  (le dossier peut contenir course.json : id, name, level, icon, color, durationWeeks, description, goal)
+HERE = os.path.abspath(sys.argv[1]) if len(sys.argv) > 1 else os.path.dirname(os.path.abspath(__file__))
+META_PATH = os.path.join(HERE, 'course.json')
+META = json.load(open(META_PATH, encoding='utf-8')) if os.path.exists(META_PATH) else None
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
+OUT = os.path.join(ROOT, 'src', 'courses', (META['id'] if META else 'communisme') + '.json')
 
 
 def inline(t):
@@ -141,7 +145,7 @@ for i, m in enumerate(mods):
 exam_path = os.path.join(HERE, 'exam.md')
 exam = {'title': 'Examen final', 'passScore': 75, 'questions': questions(open(exam_path, encoding='utf-8').read().split('\n'))} if os.path.exists(exam_path) else None
 
-course = {
+course = dict(META, modules=mods, exam=exam, works=works or None, worksQuiz=works_quiz) if META else {
     'id': 'communisme', 'name': 'Communisme', 'level': 'Approfondi', 'icon': 'commu', 'color': '#e5484d',
     'durationWeeks': 13,
     'description': "De Marx au communisme rotatif : la Commune de Paris, l'URSS, la Chine, les expériences libertaires, Athènes, Bookchin, les zapatistes, la démocratie délibérative et la planification.",
